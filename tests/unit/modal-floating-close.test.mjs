@@ -62,3 +62,31 @@ test('css rules configure sticky floating close button with pointer events and s
   assert.match(css, /\.modal-top \.modal-close,\s*\.faq-top \.modal-close\s*\{[^}]*background:\s*#fff;/i, 'modal-close must have white background');
   assert.match(css, /\.modal-top \+ \.modal-head\s*\{[^}]*padding-right:\s*72px;/i, 'modal-top + modal-head must have padding-right to clear close button');
 });
+
+test('dialogs do not have duplicate close buttons at the bottom and allow whole modal scrolling', () => {
+  // Ensure no duplicate close button in release history modal markup
+  const releaseModal = html.match(/id="release-history-modal"[\s\S]*?(?=<script)/i)?.[0] || '';
+  assert.equal(releaseModal.includes('data-close-release-history'), false, 'release-history-modal must not have duplicate bottom close button');
+
+  // Ensure no duplicate close button at the bottom of weight history
+  assert.equal(html.includes('id="weight-history-done"'), false, 'weight-history-modal must not have #weight-history-done duplicate bottom close button');
+
+  // Ensure no duplicate close button at the bottom of meal drafts
+  const mealDraftsModal = html.match(/id="meal-drafts-modal"[\s\S]*?(?=<div[^>]*class="modal-back)/i)?.[0] || '';
+  const mealDraftsCloseCount = (mealDraftsModal.match(/data-close-meal-drafts/g) || []).length;
+  assert.equal(mealDraftsCloseCount, 1, 'meal-drafts-modal must have only 1 close button in modal-top');
+
+  // Ensure no duplicate close button at the bottom of inbox modal
+  const inboxModal = html.match(/id="inbox-modal"[\s\S]*?(?=<div[^>]*class="modal-back)/i)?.[0] || '';
+  const inboxCloseCount = (inboxModal.match(/data-close-inbox/g) || []).length;
+  assert.equal(inboxCloseCount, 1, 'inbox-modal must have only 1 close button in modal-top');
+
+  // Ensure no duplicate close button in meal plan result
+  const mealPlanResult = html.match(/id="meal-plan-result"[\s\S]*?(?=<div[^>]*class="modal-back)/i)?.[0] || '';
+  assert.equal(mealPlanResult.includes('data-close-meal-plan'), false, 'meal-plan-result must not have duplicate bottom close button');
+
+  // Ensure lists do not restrict scrolling with inner overflow
+  assert.doesNotMatch(html, /id="weight-history-modal-list"[^>]*overflow-y:\s*auto/i, 'weight-history-modal-list must not have inner overflow-y: auto');
+  assert.doesNotMatch(html, /id="achievements-list"[^>]*overflow-y:\s*auto/i, 'achievements-list must not have inner overflow-y: auto');
+  assert.doesNotMatch(html, /id="composite-ingredients-list"[^>]*overflow-y:\s*auto/i, 'composite-ingredients-list must not have inner overflow-y: auto');
+});

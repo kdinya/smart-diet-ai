@@ -70,7 +70,7 @@ test('profile weight uses its entered date for the exact weekly rate and survive
   const profileHistoryRow = page.locator('#weight-history-modal-list .food-row').filter({ hasText: '97.0 kg' });
   await expect(profileHistoryRow).toContainText('From your profile');
   await expect(profileHistoryRow).toContainText('10/25/2026');
-  await page.locator('#weight-history-done').click();
+  await page.locator('#weight-history-close').click();
 
   await page.evaluate(() => showView('settings'));
   await expect(page.locator('#view-settings')).toHaveClass(/active/);
@@ -436,7 +436,7 @@ test('full weight history opens in a scrollable dialog and retains delete contro
   await expect(page.locator('#weight-history-modal')).toHaveClass(/open/);
   await expect(page.locator('#weight-history-modal-list .food-row')).toHaveCount(5);
   await expect(page.locator('#weight-history-modal-list [data-delete-weight]')).toHaveCount(5);
-  await page.locator('#weight-history-done').click();
+  await page.locator('#weight-history-close').click();
   await expect(page.locator('#weight-history-modal')).not.toHaveClass(/open/);
 });
 
