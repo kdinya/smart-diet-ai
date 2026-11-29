@@ -4158,12 +4158,7 @@
             <div
               id="composite-ingredients-list"
               class="food-list"
-              style="
-                max-height: 45dvh;
-                overflow-y: auto;
-                display: grid;
-                gap: 8px;
-              "
+              style="display: grid; gap: 8px"
             ></div>
           </div>
           <button
@@ -4891,15 +4886,7 @@
           <h2 id="inbox-title" data-i18n="inboxTitle">Inbox</h2>
         </div>
         <div id="inbox-body"></div>
-        <button
-          type="button"
-          class="btn ghost"
-          style="margin-top: 14px"
-          data-close-inbox
-          data-i18n="cancel"
-        >
-          Cancel
-        </button>
+
       </div>
     </div>
     <div
@@ -5061,14 +5048,7 @@
               data-i18n="mealPlanAgain"
             >
               Another option</button
-            ><button
-              type="button"
-              class="btn"
-              data-close-meal-plan
-              data-i18n="close"
-            >
-              Close
-            </button>
+>
           </div>
         </div>
       </div>
@@ -5107,15 +5087,7 @@
           time.
         </p>
         <div id="meal-drafts-list" class="product-list"></div>
-        <button
-          type="button"
-          class="btn ghost"
-          style="margin-top: 14px"
-          data-close-meal-drafts
-          data-i18n="cancel"
-        >
-          Close
-        </button>
+
       </div>
     </div>
     <div
@@ -5150,12 +5122,7 @@
         <div
           id="achievements-list"
           class="achievement-list"
-          style="
-            max-height: 56dvh;
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            padding-right: 2px;
-          "
+          style="padding-right: 2px"
         ></div>
       </div>
     </div>
@@ -5193,19 +5160,13 @@
         <div
           id="weight-history-modal-list"
           class="food-list"
-          style="
-            max-height: 56dvh;
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            -webkit-overflow-scrolling: touch;
-            padding-right: 2px;
-          "
+          style="padding-right: 2px"
         ></div>
         <div
           style="
             margin-top: 14px;
             display: flex;
-            justify-content: space-between;
+            justify-content: flex-start;
             align-items: center;
             border-top: 1px solid var(--line);
             padding-top: 12px;
@@ -5215,15 +5176,7 @@
             class="muted"
             style="font-size: 12.5px"
             id="weight-history-modal-count"
-          ></span
-          ><button
-            type="button"
-            class="btn small ghost"
-            id="weight-history-done"
-            data-i18n="close"
-          >
-            Close
-          </button>
+          ></span>
         </div>
       </div>
     </div>
@@ -5549,15 +5502,7 @@
           Select a version to see what changed.
         </p>
         <div id="release-history-list" class="release-history-list"></div>
-        <button
-          type="button"
-          class="btn ghost"
-          style="margin-top: 14px"
-          data-close-release-history
-          data-i18n="releaseHistoryClose"
-        >
-          Close
-        </button>
+
       </div>
     </div>
     <script src="./js/i18n.js"></script>
@@ -16665,7 +16610,6 @@
           closeWeightHistory();
       });
       $("#weight-history-close").onclick = closeWeightHistory;
-      $("#weight-history-done").onclick = closeWeightHistory;
       $("#weight-history-modal").onclick = (e) => {
         if (e.target === $("#weight-history-modal")) closeWeightHistory();
       };
