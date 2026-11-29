@@ -141,6 +141,34 @@ test.describe('Smoke: mobile layout at 360px', () => {
     expect(b3.x + b3.width).toBeLessThanOrEqual(360);
   });
 
+  test('assistant dialogs open to full screen height and width on mobile', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, foods: [], weights: [] });
+    await page.evaluate(() => {
+      document.getElementById('chat-panel').classList.add('open');
+    });
+    const chatRect = await page.evaluate(() => {
+      const el = document.getElementById('chat-panel');
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, height: r.height, vh: window.innerHeight };
+    });
+    expect(chatRect.top).toBe(0);
+    expect(chatRect.bottom).toBe(chatRect.vh);
+    expect(chatRect.height).toBe(chatRect.vh);
+
+    await page.evaluate(() => {
+      document.getElementById('chat-panel').classList.remove('open');
+      document.getElementById('ask-panel').classList.add('open');
+    });
+    const askRect = await page.evaluate(() => {
+      const el = document.getElementById('ask-panel');
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, height: r.height, vh: window.innerHeight };
+    });
+    expect(askRect.top).toBe(0);
+    expect(askRect.bottom).toBe(askRect.vh);
+    expect(askRect.height).toBe(askRect.vh);
+  });
+
   test('home meals actions at 390px show analyze day, add food and all entries in one row with equal widths without overflow', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, foods: [], weights: [] });

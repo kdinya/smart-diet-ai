@@ -283,14 +283,6 @@
     flex-basis: 48px;
     width: 48px;
   }
-  .chat-panel {
-    right: 8px;
-    bottom: calc(138px + env(safe-area-inset-bottom));
-    width: calc(100vw - 16px);
-    height: min(66dvh, 600px);
-    padding: 12px;
-    border-radius: 18px;
-  }
   .chat-context {
     grid-template-columns: 1fr 1fr;
   }
@@ -355,10 +347,6 @@
     max-width: 480px;
     max-height: 82dvh;
     overflow-y: auto;
-  }
-  .chat-panel {
-    max-width: calc(100vw - 16px);
-    min-width: 0;
   }
   .chat-context {
     grid-template-columns: repeat(2, minmax(0, 1fr));
