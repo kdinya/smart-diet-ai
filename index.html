@@ -641,6 +641,106 @@
                 ><span class="nutrition-macro" data-macro="carbs"></span>
               </div>
             </div>
+            <div class="floating-products-bar" id="floating-products-bar" aria-live="off">
+              <button
+                type="button"
+                class="floating-catalog-btn"
+                id="floating-catalog-btn"
+              >
+                <svg
+                  class="catalog-nav-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 7.5 12 3l8 4.5-8 4.5-8-4.5Z" />
+                  <path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5" /></svg
+                ><span
+                  class="floating-catalog-label"
+                  id="floating-catalog-label"
+                  data-i18n="catalogBtn"
+                  >Каталог</span
+                >
+              </button>
+              <button
+                type="button"
+                class="floating-new-btn"
+                id="floating-new-btn"
+                data-i18n-aria-label="newProduct"
+                aria-label="New product"
+                data-i18n-title="newProduct"
+                title="New product"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="floating-search-btn"
+                id="floating-search-btn"
+                data-i18n-aria-label="productSearchOpen"
+                aria-label="Open search"
+                data-i18n-title="productSearchOpen"
+                title="Open search"
+                aria-expanded="false"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+              </button>
+              <div class="floating-search-box" id="floating-search-box">
+                <span class="floating-search-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                </span>
+                <input
+                  id="floating-search-input"
+                  type="search"
+                  tabindex="-1"
+                  autocomplete="off"
+                  data-i18n-placeholder="productSearch"
+                  data-i18n-aria-label="productSearch"
+                  placeholder="Search my products"
+                />
+                <button
+                  type="button"
+                  class="floating-search-clear hidden"
+                  id="floating-search-clear"
+                  data-i18n-aria-label="productSearchClear"
+                  aria-label="Clear search"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
           </div>
         </div>
         <section class="view active" id="view-home">
@@ -9720,6 +9820,17 @@
           searchInput.placeholder = t(
             isCat ? "catalogSearchPlaceholder" : "productSearch",
           );
+        let floatingLabel = $("#floating-catalog-label");
+        if (floatingLabel)
+          floatingLabel.textContent = t(
+            isCat ? "catalogBackToMine" : "catalogBtn",
+          );
+        let flSearchInput = $("#floating-search-input");
+        if (flSearchInput)
+          flSearchInput.placeholder = t(
+            isCat ? "catalogSearchPlaceholder" : "productSearch",
+          );
+        syncFloatingProducts();
         let listTitle = $("#products-list-title");
         if (listTitle)
           listTitle.textContent = t(
@@ -10249,6 +10360,7 @@
         requestAnimationFrame(() => {
           syncFloatingWeight();
           syncFloatingNutrition();
+          syncFloatingProducts();
         });
       }
       let calorieChartRange = "1m",
@@ -10791,6 +10903,7 @@
         requestAnimationFrame(() => {
           syncFloatingWeight();
           syncFloatingNutrition();
+          syncFloatingProducts();
         });
         if (n === "stats") drawCharts();
         if (targetId) {
@@ -15794,6 +15907,275 @@
       window.addEventListener("resize", () => {
         if ($("#nutrition-badge")?.classList.contains("is-floating"))
           syncFloatingNutrition();
+      });
+
+      let floatingSearchOpen = false;
+      let floatingProductsBarMounted = false;
+
+      function ensureFloatingProductsBarMounted() {
+        if (floatingProductsBarMounted) return;
+        let bar = $("#floating-products-bar");
+        if (bar && bar.parentElement !== document.body) {
+          document.body.appendChild(bar);
+          floatingProductsBarMounted = true;
+        }
+      }
+
+      function syncFloatingProducts() {
+        ensureFloatingProductsBarMounted();
+        let catBtn = $("#floating-catalog-btn"),
+          newBtn = $("#floating-new-btn"),
+          searchBtn = $("#floating-search-btn"),
+          searchBox = $("#floating-search-box"),
+          searchInput = $("#floating-search-input"),
+          weight = $("#weight-badge");
+
+        if (!catBtn || !weight) return;
+
+        let isProductsView = currentAppView === "products",
+          weightFloating = weight.classList.contains("is-floating");
+
+        let origCatBtn = $("#catalog-toggle-btn"),
+          origNewBtn = $("#product-new"),
+          origSearchToggle = $("#product-search-toggle");
+
+        if (!isProductsView || !weightFloating) {
+          catBtn.classList.remove("is-visible");
+          newBtn?.classList.remove("is-visible");
+          searchBtn?.classList.remove("is-visible");
+          searchBox?.classList.remove("is-open");
+          floatingSearchOpen = false;
+          searchBtn?.classList.remove("is-active");
+          searchBtn?.setAttribute("aria-expanded", "false");
+          origCatBtn?.classList.remove("is-floating-clone");
+          origNewBtn?.classList.remove("is-floating-clone");
+          origSearchToggle?.classList.remove("is-floating-clone");
+          return;
+        }
+
+        let isCat = productViewMode === "catalog";
+        let weightRect = weight.getBoundingClientRect();
+        let main = $(".main");
+        let mainStyle = getComputedStyle(main);
+        let mainBox = main.getBoundingClientRect();
+        let leftEdge = mainBox.left + (parseFloat(mainStyle.paddingLeft) || 0);
+        let gap = 6;
+        let H = Math.round(weightRect.height) || 42;
+        let topY = weightRect.top;
+
+        if (!isCat) {
+          // --- MY PRODUCTS MODE ---
+          if (!origNewBtn || !origSearchToggle) return;
+
+          let newRect = origNewBtn.getBoundingClientRect();
+          let searchRect = origSearchToggle.getBoundingClientRect();
+
+          // Condition 1: new product top reaches weight top
+          let shouldFloatNav = newRect.top <= topY;
+
+          // Condition 2: search toggle bottom reaches weight bottom
+          let shouldFloatSearch = shouldFloatNav && (searchRect.bottom <= weightRect.bottom);
+
+          let btnH = Math.max(16, Math.floor((H - 4) / 2));
+          let plusLeft = weightRect.left - gap - btnH;
+          let catWidth = Math.max(0, plusLeft - gap - leftEdge);
+
+          if (shouldFloatNav) {
+            catBtn.classList.add("is-visible");
+            let catLabel = $("#floating-catalog-label");
+            if (catLabel) catLabel.textContent = t("catalogBtn");
+            catBtn.style.top = topY + "px";
+            catBtn.style.left = leftEdge + "px";
+            catBtn.style.width = catWidth + "px";
+            catBtn.style.height = H + "px";
+            origCatBtn?.classList.add("is-floating-clone");
+
+            newBtn?.classList.add("is-visible");
+            if (newBtn) {
+              newBtn.style.top = topY + "px";
+              newBtn.style.left = plusLeft + "px";
+              newBtn.style.width = btnH + "px";
+              newBtn.style.height = btnH + "px";
+            }
+            origNewBtn?.classList.add("is-floating-clone");
+          } else {
+            catBtn.classList.remove("is-visible");
+            newBtn?.classList.remove("is-visible");
+            origCatBtn?.classList.remove("is-floating-clone");
+            origNewBtn?.classList.remove("is-floating-clone");
+          }
+
+          if (shouldFloatSearch) {
+            searchBtn?.classList.remove("is-catalog-mode");
+            searchBtn?.classList.add("is-visible");
+            if (searchBtn) {
+              searchBtn.style.top = (topY + btnH + 4) + "px";
+              searchBtn.style.left = plusLeft + "px";
+              searchBtn.style.width = btnH + "px";
+              searchBtn.style.height = btnH + "px";
+              searchBtn.setAttribute("aria-expanded", floatingSearchOpen ? "true" : "false");
+            }
+            origSearchToggle?.classList.add("is-floating-clone");
+          } else {
+            searchBtn?.classList.remove("is-visible");
+            origSearchToggle?.classList.remove("is-floating-clone");
+            if (!shouldFloatNav) {
+              searchBox?.classList.remove("is-open");
+              floatingSearchOpen = false;
+              searchBtn?.classList.remove("is-active");
+            }
+          }
+
+          // Search box positioning
+          if (floatingSearchOpen && shouldFloatSearch) {
+            searchBox?.classList.add("is-open");
+            if (searchBox) {
+              searchBox.style.top = (weightRect.bottom + 6) + "px";
+              searchBox.style.left = leftEdge + "px";
+              searchBox.style.width = Math.max(0, weightRect.right - leftEdge) + "px";
+            }
+            if (searchInput) searchInput.placeholder = t("productSearch");
+          } else {
+            searchBox?.classList.remove("is-open");
+          }
+        } else {
+          // --- CATALOG MODE ---
+          if (!origCatBtn || !origSearchToggle) return;
+
+          let catRect = origCatBtn.getBoundingClientRect();
+          let searchRect = origSearchToggle.getBoundingClientRect();
+
+          // Condition 1: catalog button (labeled "Мої продукти") top reaches weight top
+          let shouldFloatNav = catRect.top <= topY;
+
+          // Condition 2: search toggle bottom reaches weight bottom
+          let shouldFloatSearch = shouldFloatNav && (searchRect.bottom <= weightRect.bottom);
+
+          let searchSide = H; // square with side = weight height
+          let searchLeft = weightRect.left - gap - searchSide;
+          let catWidth = Math.max(0, searchLeft - gap - leftEdge);
+
+          newBtn?.classList.remove("is-visible");
+
+          if (shouldFloatNav) {
+            catBtn.classList.add("is-visible");
+            let catLabel = $("#floating-catalog-label");
+            if (catLabel) catLabel.textContent = t("catalogBackToMine");
+            catBtn.style.top = topY + "px";
+            catBtn.style.left = leftEdge + "px";
+            catBtn.style.width = catWidth + "px";
+            catBtn.style.height = H + "px";
+            origCatBtn?.classList.add("is-floating-clone");
+          } else {
+            catBtn.classList.remove("is-visible");
+            origCatBtn?.classList.remove("is-floating-clone");
+          }
+
+          if (shouldFloatSearch) {
+            searchBtn?.classList.add("is-catalog-mode");
+            searchBtn?.classList.add("is-visible");
+            if (searchBtn) {
+              searchBtn.style.top = topY + "px";
+              searchBtn.style.left = searchLeft + "px";
+              searchBtn.style.width = searchSide + "px";
+              searchBtn.style.height = searchSide + "px";
+              searchBtn.setAttribute("aria-expanded", floatingSearchOpen ? "true" : "false");
+            }
+            origSearchToggle?.classList.add("is-floating-clone");
+          } else {
+            searchBtn?.classList.remove("is-visible");
+            origSearchToggle?.classList.remove("is-floating-clone");
+            if (!shouldFloatNav) {
+              searchBox?.classList.remove("is-open");
+              floatingSearchOpen = false;
+              searchBtn?.classList.remove("is-active");
+            }
+          }
+
+          // Search box positioning
+          if (floatingSearchOpen && shouldFloatSearch) {
+            searchBox?.classList.add("is-open");
+            if (searchBox) {
+              searchBox.style.top = (weightRect.bottom + 6) + "px";
+              searchBox.style.left = leftEdge + "px";
+              searchBox.style.width = Math.max(0, weightRect.right - leftEdge) + "px";
+            }
+            if (searchInput) searchInput.placeholder = t("catalogSearchPlaceholder");
+          } else {
+            searchBox?.classList.remove("is-open");
+          }
+        }
+      }
+
+      function initFloatingProductsEvents() {
+        $("#floating-catalog-btn")?.addEventListener("click", () => {
+          $("#catalog-toggle-btn")?.click();
+        });
+
+        $("#floating-new-btn")?.addEventListener("click", () => {
+          $("#product-new")?.click();
+        });
+
+        $("#floating-search-btn")?.addEventListener("click", () => {
+          floatingSearchOpen = !floatingSearchOpen;
+          let btn = $("#floating-search-btn");
+          btn?.classList.toggle("is-active", floatingSearchOpen);
+          btn?.setAttribute("aria-expanded", floatingSearchOpen ? "true" : "false");
+
+          let mainInput = $("#product-search");
+          let flInput = $("#floating-search-input");
+          let flClear = $("#floating-search-clear");
+
+          if (floatingSearchOpen) {
+            if (mainInput && flInput) {
+              flInput.value = mainInput.value;
+              flClear?.classList.toggle("hidden", !flInput.value);
+            }
+            // "Коли з'являється поле пошуку то в нього фокус не переносимо."
+            // Do NOT focus flInput.
+          } else {
+            if (flInput && flInput.value) {
+              flInput.value = "";
+              if (mainInput) {
+                mainInput.value = "";
+                syncProductSearchUi();
+                renderProducts();
+              }
+            }
+          }
+          syncFloatingProducts();
+        });
+
+        let flInput = $("#floating-search-input");
+        let flClear = $("#floating-search-clear");
+        if (flInput) {
+          flInput.addEventListener("input", () => {
+            let val = flInput.value;
+            flClear?.classList.toggle("hidden", !val);
+            let mainInput = $("#product-search");
+            if (mainInput) {
+              mainInput.value = val;
+              syncProductSearchUi();
+              renderProducts();
+            }
+          });
+        }
+        if (flClear) {
+          flClear.addEventListener("click", () => {
+            if (flInput) flInput.value = "";
+            flClear.classList.add("hidden");
+            let mainInput = $("#product-search");
+            if (mainInput) {
+              mainInput.value = "";
+              syncProductSearchUi();
+              renderProducts();
+            }
+          });
+        }
+      }
+      initFloatingProductsEvents();
+      window.addEventListener("resize", () => {
+        if (currentAppView === "products") syncFloatingProducts();
       });
       $("#achievements-close").onclick = closeAchievements;
       $("#achievements-modal").onclick = (e) => {
