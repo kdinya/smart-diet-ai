@@ -39,8 +39,38 @@
         rel="stylesheet"
     /></noscript>
     <script src="./vendor/supabase-js-2.117.3.js"></script>
-    <link rel="stylesheet" href="./css/main.css" />
-    <link rel="stylesheet" href="./css/responsive.css" />
+    <link rel="stylesheet" href="./css/main.css?v=325" />
+    <link rel="stylesheet" href="./css/responsive.css?v=325" />
+    <style id="friends-collapsible-critical">
+      .friends-collapsible summary,
+      summary.friends-collapsible-summary {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        list-style: none !important;
+        list-style-type: none !important;
+        cursor: pointer !important;
+        padding: 6px 0 !important;
+        outline: none !important;
+      }
+      .friends-collapsible summary::-webkit-details-marker,
+      .friends-collapsible summary::marker,
+      summary.friends-collapsible-summary::-webkit-details-marker,
+      summary.friends-collapsible-summary::marker {
+        display: none !important;
+        content: "" !important;
+        font-size: 0 !important;
+        width: 0 !important;
+        height: 0 !important;
+      }
+      .friends-collapsible-icon {
+        width: 16px !important;
+        height: 16px !important;
+        max-width: 16px !important;
+        max-height: 16px !important;
+        flex-shrink: 0 !important;
+      }
+    </style>
   </head>
   <body>
     <div class="intro" id="intro" aria-hidden="true">
@@ -2698,10 +2728,20 @@
                     <div id="friends-list"></div>
                   </div>
                   <details class="friends-group friends-collapsible" id="sent-requests-group">
-                    <summary>
-                      <h3 data-i18n="sentRequests">Sent requests</h3>
+                    <summary
+                      class="friends-collapsible-summary"
+                      style="display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; padding: 6px 0; -webkit-tap-highlight-color: transparent;"
+                    >
+                      <h3
+                        data-i18n="sentRequests"
+                        style="margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); display: inline-flex; align-items: center; cursor: pointer;"
+                      >
+                        Sent requests
+                      </h3>
                       <svg
                         class="friends-collapsible-icon"
+                        width="16"
+                        height="16"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -2709,17 +2749,28 @@
                         stroke-linecap="round"
                         stroke-linejoin="round"
                         aria-hidden="true"
+                        style="width: 16px; height: 16px; min-width: 16px; max-width: 16px; min-height: 16px; max-height: 16px; color: var(--muted); flex-shrink: 0; transition: transform 0.22s ease;"
                       >
                         <path d="m6 9 6 6 6-6" />
                       </svg>
                     </summary>
-                    <div id="sent-requests"></div>
+                    <div id="sent-requests" style="margin-top: 8px;"></div>
                   </details>
                   <details class="friends-group friends-collapsible" id="sent-shares-group">
-                    <summary>
-                      <h3 data-i18n="sentShares">Sent products</h3>
+                    <summary
+                      class="friends-collapsible-summary"
+                      style="display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; padding: 6px 0; -webkit-tap-highlight-color: transparent;"
+                    >
+                      <h3
+                        data-i18n="sentShares"
+                        style="margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); display: inline-flex; align-items: center; cursor: pointer;"
+                      >
+                        Sent products
+                      </h3>
                       <svg
                         class="friends-collapsible-icon"
+                        width="16"
+                        height="16"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -2727,11 +2778,12 @@
                         stroke-linecap="round"
                         stroke-linejoin="round"
                         aria-hidden="true"
+                        style="width: 16px; height: 16px; min-width: 16px; max-width: 16px; min-height: 16px; max-height: 16px; color: var(--muted); flex-shrink: 0; transition: transform 0.22s ease;"
                       >
                         <path d="m6 9 6 6 6-6" />
                       </svg>
                     </summary>
-                    <div id="sent-shares"></div>
+                    <div id="sent-shares" style="margin-top: 8px;"></div>
                   </details>
                 </div>
               </div>

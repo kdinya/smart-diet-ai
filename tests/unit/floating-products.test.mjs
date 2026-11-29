@@ -300,30 +300,47 @@ test("Catalog mode: simultaneous animation geometry keeps search and catalog but
   }
 });
 
-test("Settings: Friends details elements exist in HTML and are collapsed by default", async () => {
+test("Settings: Friends details elements exist in HTML and are collapsed by default with bulletproof marker suppression", async () => {
   const fs = await import("node:fs");
-  const html = fs.readFileSync("index.html", "utf-8");
+  const html = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf-8");
 
   // Check sent-requests-group details element
-  assert.ok(html.includes("id=\"sent-requests-group\""));
-  assert.ok(html.includes("<details class=\"friends-group friends-collapsible\" id=\"sent-requests-group\""));
+  assert.ok(html.includes('id="sent-requests-group"'));
+  assert.ok(html.includes('<details class="friends-group friends-collapsible" id="sent-requests-group"'));
   // Must NOT have open attribute by default
-  assert.ok(!html.includes("<details class=\"friends-group friends-collapsible\" id=\"sent-requests-group\" open"));
+  assert.ok(!html.includes('<details class="friends-group friends-collapsible" id="sent-requests-group" open'));
 
   // Check sent-shares-group details element
-  assert.ok(html.includes("id=\"sent-shares-group\""));
-  assert.ok(html.includes("<details class=\"friends-group friends-collapsible\" id=\"sent-shares-group\""));
-  assert.ok(!html.includes("<details class=\"friends-group friends-collapsible\" id=\"sent-shares-group\" open"));
+  assert.ok(html.includes('id="sent-shares-group"'));
+  assert.ok(html.includes('<details class="friends-group friends-collapsible" id="sent-shares-group"'));
+  assert.ok(!html.includes('<details class="friends-group friends-collapsible" id="sent-shares-group" open'));
 
   // Both still contain their respective inner containers for list rendering
-  assert.ok(html.includes("id=\"sent-requests\""));
-  assert.ok(html.includes("id=\"sent-shares\""));
+  assert.ok(html.includes('id="sent-requests"'));
+  assert.ok(html.includes('id="sent-shares"'));
+
+  // Critical inline styles and SVG width/height to prevent layout blow-up
+  assert.ok(html.includes('width="16"') && html.includes('height="16"'));
+  assert.ok(html.includes('id="friends-collapsible-critical"'));
+  assert.ok(html.includes('::-webkit-details-marker'));
+});
+
+test("Floating catalog search: ignition animation and smooth simultaneous transition are configured", async () => {
+  const fs = await import("node:fs");
+  const mainCss = fs.readFileSync(new URL("../../css/main.css", import.meta.url), "utf-8");
+
+  // Ignition keyframes
+  assert.ok(mainCss.includes("@keyframes search-ignite"));
+  assert.ok(mainCss.includes("animation: search-ignite"));
+  // Icon scaling/rotation transition
+  assert.ok(mainCss.includes(".floating-search-btn.is-catalog-mode svg"));
+  assert.ok(mainCss.includes("transform: scale(0.3)"));
 });
 
 test("Page bottom spacing: .main has increased bottom padding by 15px in CSS files", async () => {
   const fs = await import("node:fs");
-  const mainCss = fs.readFileSync("css/main.css", "utf-8");
-  const respCss = fs.readFileSync("css/responsive.css", "utf-8");
+  const mainCss = fs.readFileSync(new URL("../../css/main.css", import.meta.url), "utf-8");
+  const respCss = fs.readFileSync(new URL("../../css/responsive.css", import.meta.url), "utf-8");
 
   // Desktop: 108px + 15px = 123px
   assert.ok(mainCss.includes("padding: 34px 42px 123px;"));
