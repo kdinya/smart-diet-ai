@@ -5141,6 +5141,7 @@ body.bot-actions-closing .bot-faq-action-fab.bot-action-closing {
   display: grid;
   gap: 8px;
 }
+.modal-top,
 .faq-top {
   position: sticky;
   top: 0;
@@ -5149,10 +5150,18 @@ body.bot-actions-closing .bot-faq-action-fab.bot-action-closing {
   justify-content: flex-end;
   height: 0;
   overflow: visible;
+  pointer-events: none;
 }
+.modal-top .modal-close,
 .faq-top .modal-close {
   margin: -4px -4px 0 0;
   background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  pointer-events: auto;
+}
+.modal-top + .modal-head {
+  padding-right: 72px;
+  min-height: 38px;
 }
 .faq-title {
   margin: 0 72px 8px 0;

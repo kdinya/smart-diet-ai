@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'css/main.css'), 'utf8');
+
+const targetModals = [
+  'onboarding-modal',
+  'analysis-modal',
+  'notif-modal',
+  'product-history-modal',
+  'weight-goal-modal',
+  'app-users-modal',
+  'info-modal',
+  'modal',
+  'product-type-modal',
+  'composite-modal',
+  'products-legend-modal',
+  'product-note-modal',
+  'author-support-modal',
+  'faq-modal',
+  'calc-search-modal',
+  'product-import-modal',
+  'pick-modal',
+  'ask-product-action-modal',
+  'share-modal',
+  'inbox-modal',
+  'meal-plan-modal',
+  'meal-drafts-modal',
+  'achievements-modal',
+  'weight-history-modal',
+  'bot-service-modal',
+  'release-history-modal'
+];
+
+test('every scrollable dialog with a close button has a floating top container with modal-close', () => {
+  for (const mid of targetModals) {
+    const modalMatch = html.match(new RegExp(`<div[^>]*id="${mid}"[\\s\\S]*?<div class="modal([^"]*)"[^>]*>([\\s\\S]*?)<div class="modal-head"`, 'i'));
+    if (mid === 'faq-modal') {
+      const faqTopMatch = html.match(/id="faq-modal"[\s\S]*?<div class="faq-top">[\s\S]*?<button[^>]*class="[^"]*modal-close[^"]*"[\s\S]*?id="faq-close"/);
+      assert.ok(faqTopMatch, 'faq-modal must contain .faq-top with #faq-close');
+      continue;
+    }
+
+    assert.ok(modalMatch, `Modal #${mid} must have a modal-top container preceding modal-head`);
+    const betweenModalAndHead = modalMatch[2];
+    assert.match(betweenModalAndHead, /<div class="modal-top">[\s\S]*?<button[^>]*class="[^"]*modal-close/i,
+      `Modal #${mid} must contain .modal-top with .modal-close button before modal-head`);
+  }
+});
+
+test('css rules configure sticky floating close button with pointer events and spacing', () => {
+  assert.match(css, /\.modal-top,\s*\.faq-top\s*\{[^}]*position:\s*sticky;/i, 'modal-top and faq-top must be sticky');
+  assert.match(css, /\.modal-top,\s*\.faq-top\s*\{[^}]*top:\s*0;/i, 'modal-top and faq-top must be top: 0');
+  assert.match(css, /\.modal-top,\s*\.faq-top\s*\{[^}]*z-index:\s*3;/i, 'modal-top and faq-top must have z-index: 3');
+  assert.match(css, /\.modal-top,\s*\.faq-top\s*\{[^}]*height:\s*0;/i, 'modal-top and faq-top must have height: 0');
+  assert.match(css, /\.modal-top,\s*\.faq-top\s*\{[^}]*pointer-events:\s*none;/i, 'modal-top must have pointer-events: none to avoid blocking clicks');
+  assert.match(css, /\.modal-top \.modal-close,\s*\.faq-top \.modal-close\s*\{[^}]*pointer-events:\s*auto;/i, 'modal-close must have pointer-events: auto');
+  assert.match(css, /\.modal-top \.modal-close,\s*\.faq-top \.modal-close\s*\{[^}]*background:\s*#fff;/i, 'modal-close must have white background');
+  assert.match(css, /\.modal-top \+ \.modal-head\s*\{[^}]*padding-right:\s*72px;/i, 'modal-top + modal-head must have padding-right to clear close button');
+});
