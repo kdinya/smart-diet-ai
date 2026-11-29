@@ -88,6 +88,17 @@
       aria-labelledby="onboarding-title"
     >
       <div class="modal onboarding-modal">
+        <div class="modal-top">
+          <button
+            class="modal-close btn small ghost"
+            type="button"
+            id="onboarding-close"
+            data-i18n-aria-label="closeLabel"
+            data-i18n="close"
+          >
+            Close
+          </button>
+        </div>
         <div class="modal-head" style="margin-bottom: 6px">
           <div>
             <div class="eyebrow" data-i18n="welcomeStep">Personal setup</div>
@@ -99,15 +110,6 @@
               Get started
             </h2>
           </div>
-          <button
-            class="modal-close btn small ghost"
-            type="button"
-            id="onboarding-close"
-            data-i18n-aria-label="closeLabel"
-            data-i18n="close"
-          >
-            Close
-          </button>
         </div>
         <div
           class="onboard-lang-row"
@@ -3270,8 +3272,7 @@
       aria-labelledby="analysis-title"
     >
       <div class="modal analysis-modal">
-        <div class="modal-head">
-          <h2 id="analysis-title"></h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -3281,6 +3282,9 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="analysis-title"></h2>
         </div>
         <div id="analysis-body" class="analysis-body" aria-live="polite"></div>
       </div>
@@ -3294,8 +3298,7 @@
       aria-labelledby="notif-title"
     >
       <div class="modal notif-modal">
-        <div class="modal-head">
-          <h2 id="notif-title" data-i18n="notifTitle">Notifications</h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -3305,6 +3308,9 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="notif-title" data-i18n="notifTitle">Notifications</h2>
         </div>
         <div class="notif-actions">
           <button
@@ -3334,15 +3340,7 @@
       aria-labelledby="product-history-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <div>
-            <h2 id="product-history-title" data-i18n="productHistoryTitle">
-              Product history
-            </h2>
-            <p class="muted" data-i18n="productHistoryDesc">
-              Recent product changes on this device.
-            </p>
-          </div>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -3352,6 +3350,16 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <div>
+            <h2 id="product-history-title" data-i18n="productHistoryTitle">
+              Product history
+            </h2>
+            <p class="muted" data-i18n="productHistoryDesc">
+              Recent product changes on this device.
+            </p>
+          </div>
         </div>
         <div id="product-history-list" class="product-history-list"></div>
       </div>
@@ -3364,10 +3372,7 @@
       aria-labelledby="weight-goal-title"
     >
       <div class="modal weight-goal-modal">
-        <div class="modal-head">
-          <h2 id="weight-goal-title" data-i18n="weightGoalReviewTitle">
-            Review daily goals
-          </h2>
+        <div class="modal-top">
           <button
             type="button"
             class="modal-close btn small ghost"
@@ -3377,6 +3382,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="weight-goal-title" data-i18n="weightGoalReviewTitle">
+            Review daily goals
+          </h2>
         </div>
         <p
           id="weight-goal-message"
@@ -3489,14 +3499,7 @@
       aria-labelledby="app-users-modal-title"
     >
       <div class="modal app-users-modal">
-        <div class="modal-head">
-          <h2
-            id="app-users-modal-title"
-            style="font-size: 18px"
-            data-i18n="appUsersLabel"
-          >
-            App users
-          </h2>
+        <div class="modal-top">
           <button
             type="button"
             class="modal-close btn small ghost"
@@ -3507,6 +3510,15 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2
+            id="app-users-modal-title"
+            style="font-size: 18px"
+            data-i18n="appUsersLabel"
+          >
+            App users
+          </h2>
         </div>
         <div id="app-users-modal-list" class="app-users-list"></div>
       </div>
@@ -3572,8 +3584,7 @@
       aria-labelledby="info-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <h2 id="info-title"></h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             id="info-close"
@@ -3582,6 +3593,9 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="info-title"></h2>
         </div>
         <div id="info-body" class="info-body"></div>
       </div>
@@ -3594,8 +3608,7 @@
       aria-labelledby="modal-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <h2 id="modal-title">Add entry</h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             id="modal-close"
@@ -3603,6 +3616,9 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="modal-title">Add entry</h2>
         </div>
         <div id="food-form">
           <button type="button" class="food-choice-card" id="pick-product">
@@ -3988,10 +4004,7 @@
       aria-labelledby="product-type-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <h2 id="product-type-title" data-i18n="productTypeTitle">
-            Create product
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -4001,6 +4014,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="product-type-title" data-i18n="productTypeTitle">
+            Create product
+          </h2>
         </div>
         <p class="muted" style="margin: 0 0 14px" data-i18n="productTypeDesc">
           Choose which type of product you want to create:
@@ -4059,10 +4077,7 @@
       aria-labelledby="composite-modal-title"
     >
       <div class="modal" style="width: min(520px, calc(100vw - 28px))">
-        <div class="modal-head">
-          <h2 id="composite-modal-title" data-i18n="compositeModalTitle">
-            Composite dish
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -4072,6 +4087,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="composite-modal-title" data-i18n="compositeModalTitle">
+            Composite dish
+          </h2>
         </div>
         <div id="composite-form">
           <div class="field">
@@ -4174,6 +4194,17 @@
       aria-labelledby="products-legend-title"
     >
       <div class="modal" style="width: min(480px, calc(100vw - 28px))">
+        <div class="modal-top">
+          <button
+            class="modal-close btn small ghost"
+            type="button"
+            id="products-legend-close"
+            data-i18n-aria-label="closeLabel"
+            data-i18n="close"
+          >
+            Close
+          </button>
+        </div>
         <div class="modal-head">
           <div>
             <div class="eyebrow" data-i18n="productsLegendBtn">Legend</div>
@@ -4185,15 +4216,6 @@
               What the icons mean
             </h2>
           </div>
-          <button
-            class="modal-close btn small ghost"
-            type="button"
-            id="products-legend-close"
-            data-i18n-aria-label="closeLabel"
-            data-i18n="close"
-          >
-            Close
-          </button>
         </div>
         <div id="products-legend-body" class="products-legend"></div>
       </div>
@@ -4206,6 +4228,17 @@
       aria-labelledby="product-note-modal-title"
     >
       <div class="modal" style="width: min(480px, calc(100vw - 28px))">
+        <div class="modal-top">
+          <button
+            class="modal-close btn small ghost"
+            type="button"
+            id="product-note-modal-close"
+            data-i18n-aria-label="closeLabel"
+            data-i18n="close"
+          >
+            Close
+          </button>
+        </div>
         <div class="modal-head">
           <div>
             <div class="eyebrow" data-i18n="productNoteEyebrow">
@@ -4216,15 +4249,6 @@
               style="font: 800 20px Manrope; margin: 4px 0 0"
             ></h2>
           </div>
-          <button
-            class="modal-close btn small ghost"
-            type="button"
-            id="product-note-modal-close"
-            data-i18n-aria-label="closeLabel"
-            data-i18n="close"
-          >
-            Close
-          </button>
         </div>
         <div id="product-note-view-section">
           <div
@@ -4342,10 +4366,7 @@
       aria-labelledby="author-support-title"
     >
       <div class="modal author-support-modal">
-        <div class="modal-head">
-          <h2 id="author-support-title" data-i18n="authorSupportTitle">
-            A little support
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -4355,6 +4376,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="author-support-title" data-i18n="authorSupportTitle">
+            A little support
+          </h2>
         </div>
         <h3 data-i18n="authorSupportHeading">Coffee for the author? ☕</h3>
         <p class="muted" data-i18n="authorSupportMessage">
@@ -4419,10 +4445,7 @@
       aria-labelledby="calc-search-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <h2 id="calc-search-title" data-i18n="calcSearchTitle">
-            Check calories
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -4432,6 +4455,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="calc-search-title" data-i18n="calcSearchTitle">
+            Check calories
+          </h2>
         </div>
         <p class="muted" data-i18n="calcSearchDesc"></p>
         <p
@@ -4467,10 +4495,7 @@
       aria-labelledby="product-import-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <h2 id="product-import-title" data-i18n="productImportTitle">
-            Review nutrition values
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -4480,6 +4505,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="product-import-title" data-i18n="productImportTitle">
+            Review nutrition values
+          </h2>
         </div>
         <p class="muted" id="product-import-name"></p>
         <p class="muted" id="product-import-source-label">Source text</p>
@@ -4592,8 +4622,7 @@
       aria-labelledby="pick-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <h2 id="pick-title"></h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -4602,6 +4631,9 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="pick-title"></h2>
         </div>
         <div class="field" id="pick-search-field">
           <input
@@ -4742,8 +4774,7 @@
       aria-labelledby="ask-product-action-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <h2 id="ask-product-action-title"></h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -4753,6 +4784,9 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="ask-product-action-title"></h2>
         </div>
         <p
           id="ask-product-action-name"
@@ -4781,10 +4815,7 @@
       aria-labelledby="share-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <h2 id="share-title" data-i18n="shareProductTitle">
-            Send product to a friend
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -4794,6 +4825,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="share-title" data-i18n="shareProductTitle">
+            Send product to a friend
+          </h2>
         </div>
         <div id="share-body"></div>
         <div class="form-row" style="margin-top: 10px">
@@ -4840,8 +4876,7 @@
       aria-labelledby="inbox-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <h2 id="inbox-title" data-i18n="inboxTitle">Inbox</h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -4851,6 +4886,9 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="inbox-title" data-i18n="inboxTitle">Inbox</h2>
         </div>
         <div id="inbox-body"></div>
         <button
@@ -4897,10 +4935,7 @@
       aria-labelledby="meal-plan-title"
     >
       <div class="modal meal-plan-modal">
-        <div class="modal-head" style="margin-bottom: 4px">
-          <h2 id="meal-plan-title" data-label-key="mealPlanTitle">
-            Calculate a meal plan
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -4910,6 +4945,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head" style="margin-bottom: 4px">
+          <h2 id="meal-plan-title" data-label-key="mealPlanTitle">
+            Calculate a meal plan
+          </h2>
         </div>
         <div id="meal-plan-picker">
           <p
@@ -5041,10 +5081,7 @@
       aria-labelledby="meal-drafts-title"
     >
       <div class="modal">
-        <div class="modal-head">
-          <h2 id="meal-drafts-title" data-i18n="mealPlanDraftTitle">
-            Saved meal plans
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -5054,6 +5091,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="meal-drafts-title" data-i18n="mealPlanDraftTitle">
+            Saved meal plans
+          </h2>
         </div>
         <p
           class="muted"
@@ -5084,14 +5126,7 @@
       aria-labelledby="achievements-title"
     >
       <div class="modal" style="width: min(480px, calc(100vw - 28px))">
-        <div class="modal-head">
-          <h2
-            id="achievements-title"
-            style="font: 800 20px Manrope; margin: 4px 0 0"
-            data-i18n="achievementsTitle"
-          >
-            My achievements
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -5101,6 +5136,15 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2
+            id="achievements-title"
+            style="font: 800 20px Manrope; margin: 4px 0 0"
+            data-i18n="achievementsTitle"
+          >
+            My achievements
+          </h2>
         </div>
         <p id="achievements-subtitle" class="muted"></p>
         <div
@@ -5123,6 +5167,17 @@
       aria-labelledby="weight-history-title"
     >
       <div class="modal" style="width: min(480px, calc(100vw - 28px))">
+        <div class="modal-top">
+          <button
+            class="modal-close btn small ghost"
+            type="button"
+            id="weight-history-close"
+            data-i18n-aria-label="closeLabel"
+            data-i18n="close"
+          >
+            Close
+          </button>
+        </div>
         <div class="modal-head">
           <div>
             <div class="eyebrow" data-i18n="weightTrend">Weight trend</div>
@@ -5134,15 +5189,6 @@
               Weight history
             </h2>
           </div>
-          <button
-            class="modal-close btn small ghost"
-            type="button"
-            id="weight-history-close"
-            data-i18n-aria-label="closeLabel"
-            data-i18n="close"
-          >
-            Close
-          </button>
         </div>
         <div
           id="weight-history-modal-list"
@@ -5189,10 +5235,7 @@
       aria-labelledby="bot-service-title"
     >
       <div class="modal bot-service-modal">
-        <div class="modal-head">
-          <h2 id="bot-service-title" data-i18n="botServiceTitle">
-            Assistant test menu
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -5202,6 +5245,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="bot-service-title" data-i18n="botServiceTitle">
+            Assistant test menu
+          </h2>
         </div>
         <p data-i18n="botServiceDesc">Testing only.</p>
         <div class="bot-service-actions">
@@ -5477,10 +5525,7 @@
       aria-labelledby="release-history-title"
     >
       <div class="modal release-history-modal">
-        <div class="modal-head">
-          <h2 id="release-history-title" data-i18n="releaseHistoryTitle">
-            Version history
-          </h2>
+        <div class="modal-top">
           <button
             class="modal-close btn small ghost"
             type="button"
@@ -5490,6 +5535,11 @@
           >
             Close
           </button>
+        </div>
+        <div class="modal-head">
+          <h2 id="release-history-title" data-i18n="releaseHistoryTitle">
+            Version history
+          </h2>
         </div>
         <p
           class="muted"
