@@ -2303,20 +2303,51 @@ body.modal-open {
   gap: 8px;
   margin-bottom: 6px;
 }
+.wheel-bar {
+  margin-bottom: 10px;
+}
 .wheel-bar strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
   font-size: 15px;
   color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .wheel-bar button {
-  border: 0;
-  background: none;
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1.5px solid var(--green);
+  border-radius: 12px;
+  background: var(--green);
+  color: #fff;
   font-weight: 700;
-  font-size: 16px;
-  padding: 8px 10px;
-  color: var(--green);
+  font-size: 15px;
+  box-shadow: 0 3px 10px rgba(40, 117, 79, 0.25);
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    filter 0.12s ease,
+    background 0.12s ease;
 }
 .wheel-bar .wheel-cancel {
-  color: var(--muted);
+  background: #fff;
+  border-color: #c8dec5;
+  color: #335341;
+  box-shadow: none;
+}
+.wheel-bar button:hover {
+  filter: brightness(0.95);
+}
+.wheel-bar button:active {
+  transform: scale(0.96);
+}
+.wheel-bar button:focus-visible {
+  outline: 3px solid rgba(40, 117, 79, 0.35);
+  outline-offset: 2px;
 }
 .wheel-cols {
   position: relative;
