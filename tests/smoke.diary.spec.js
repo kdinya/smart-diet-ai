@@ -973,6 +973,42 @@ test.describe('Smoke: meals, balance layout and weight picker', () => {
     await expect(card.locator('[data-share-product]')).toBeVisible();
   });
 
+  test('wheel picker Cancel and Done look like buttons and fit a narrow screen', async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 780 }, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+    await page.goto('/');
+    await page.evaluate((data) => localStorage.setItem('smartdiet-v1', JSON.stringify(data)), { prefs: { ...BASE_PREFS, lang: 'uk' }, foods: [], weights: [] });
+    await page.reload();
+    await page.evaluate(() => openModal('weight'));
+    await page.locator('#weight-value').click();
+    await expect(page.locator('#wheel-back')).toHaveClass(/open/);
+
+    const look = await page.evaluate(() => {
+      const style = (sel) => {
+        const el = document.querySelector(sel);
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return { bg: cs.backgroundColor, color: cs.color, border: parseFloat(cs.borderTopWidth), radius: parseFloat(cs.borderTopLeftRadius), height: Math.round(r.height), left: r.left, right: r.right };
+      };
+      return { cancel: style('#wheel-cancel'), done: style('#wheel-done'), width: window.innerWidth };
+    });
+    expect(look.done.bg).not.toBe('rgba(0, 0, 0, 0)');
+    expect(look.done.color).toBe('rgb(255, 255, 255)');
+    expect(look.cancel.bg).toBe('rgb(255, 255, 255)');
+    expect(look.cancel.border).toBeGreaterThanOrEqual(1);
+    for (const b of [look.cancel, look.done]) {
+      expect(b.radius).toBeGreaterThanOrEqual(10);
+      expect(b.height).toBeGreaterThanOrEqual(40);
+      expect(b.left).toBeGreaterThanOrEqual(0);
+      expect(b.right).toBeLessThanOrEqual(look.width);
+    }
+    expect(look.cancel.right).toBeLessThan(look.done.left);
+    await page.click('#wheel-cancel');
+    await expect(page.locator('#wheel-back')).not.toHaveClass(/open/);
+    await context.close();
+  });
+
   test('weight is chosen on a scroll wheel on touch devices', async ({ browser }) => {
     const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 }, serviceWorkers: 'block' });
     const page = await context.newPage();
