@@ -15748,6 +15748,7 @@
             badge.style.removeProperty("transform");
           }
           syncFloatingNutrition();
+          if (currentAppView === "products") syncFloatingProducts();
         });
       }
       window.addEventListener("scroll", syncFloatingWeight, { passive: true });
