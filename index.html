@@ -11820,6 +11820,42 @@
           if (isKbField(f)) scheduleReveal(f, 150);
         });
       }
+      function isEditableElement(el) {
+        if (!el || !(el instanceof Element)) return false;
+        let tag = el.tagName ? el.tagName.toLowerCase() : "";
+        if (tag === "textarea") return true;
+        if (tag === "input") {
+          let type = (el.getAttribute("type") || "text").toLowerCase();
+          let nonText = ["button", "submit", "reset", "checkbox", "radio", "range", "file", "color", "image"];
+          return !nonText.includes(type);
+        }
+        return !!el.isContentEditable || el.getAttribute("contenteditable") === "true";
+      }
+      function dismissKeyboardIfOutside(target) {
+        let active = document.activeElement;
+        if (!isEditableElement(active)) return;
+        if (target) {
+          if (active === target || active.contains(target)) return;
+          if (isEditableElement(target)) return;
+          let container = active.closest(
+            ".floating-search-box, .products-search-wrap, .search-box, .search-wrap, .input-wrap"
+          );
+          if (container && container.contains(target)) return;
+        }
+        active.blur();
+      }
+      window.addEventListener("touchstart", (e) => {
+        dismissKeyboardIfOutside(e.target);
+      }, { passive: true });
+      window.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch" || e.pointerType === "pen") {
+          dismissKeyboardIfOutside(e.target);
+        }
+      }, { passive: true });
+      window.addEventListener("touchmove", () => {
+        let active = document.activeElement;
+        if (isEditableElement(active)) active.blur();
+      }, { passive: true });
       if ("scrollRestoration" in history) {
         try {
           history.scrollRestoration = "manual";
@@ -11830,6 +11866,8 @@
       window.addEventListener(
         "scroll",
         () => {
+          let active = document.activeElement;
+          if (isEditableElement(active)) active.blur();
           if (
             currentAppView === "products" &&
             !document.querySelector(".modal-back.open,.chat-panel.open")
@@ -16054,7 +16092,9 @@
 
           let searchSide = H; // square with side = weight height
           let searchLeft = weightRect.left - gap - searchSide;
-          let catWidth = Math.max(0, searchLeft - gap - leftEdge);
+          let catWidthWithSearch = Math.max(0, searchLeft - gap - leftEdge);
+          let catWidthFull = Math.max(0, weightRect.left - gap - leftEdge);
+          let catWidth = shouldFloatSearch ? catWidthWithSearch : catWidthFull;
 
           newBtn?.classList.remove("is-visible");
 

@@ -50,7 +50,9 @@ function calcFloatingGeometryCatalog({ weightRect, leftEdge, gap = 6, catRect, s
 
   const searchSide = H;
   const searchLeft = weightRect.left - gap - searchSide;
-  const catWidth = Math.max(0, searchLeft - gap - leftEdge);
+  const catWidthWithSearch = Math.max(0, searchLeft - gap - leftEdge);
+  const catWidthFull = Math.max(0, weightRect.left - gap - leftEdge);
+  const catWidth = shouldFloatSearch ? catWidthWithSearch : catWidthFull;
 
   return {
     shouldFloatNav,
@@ -140,7 +142,7 @@ test("My products mode: stage 2 search float when search bottom reaches weight b
   assert.equal(atStage2.searchBox.width, weightRect.right - leftEdge);
 });
 
-test("Catalog mode: stage 1 catalog button reserves space for square search button", () => {
+test("Catalog mode: stage 1 catalog button extends flush to weight badge before search floats", () => {
   const weightRect = { top: 16, bottom: 60, left: 260, right: 360, width: 100, height: 44 };
   const leftEdge = 16;
 
@@ -156,12 +158,12 @@ test("Catalog mode: stage 1 catalog button reserves space for square search butt
   assert.equal(atStage1.searchBtn, null);
 
   assert.equal(atStage1.catalog.height, 44);
-  const expectedSearchLeft = 260 - 6 - 44;
-  const expectedCatWidth = expectedSearchLeft - 6 - 16;
+  // Extends flush to weight badge (gap 6)
+  const expectedCatWidth = 260 - 6 - 16;
   assert.equal(atStage1.catalog.width, expectedCatWidth);
 });
 
-test("Catalog mode: stage 2 search button slots between catalog button and weight badge", () => {
+test("Catalog mode: stage 2 search button slots between catalog button and weight badge, shrinking catalog button", () => {
   const weightRect = { top: 16, bottom: 60, left: 260, right: 360, width: 100, height: 44 };
   const leftEdge = 16;
 
@@ -179,6 +181,11 @@ test("Catalog mode: stage 2 search button slots between catalog button and weigh
   assert.equal(atStage2.searchBtn.height, 44);
   assert.equal(atStage2.searchBtn.top, 16);
   assert.equal(atStage2.searchBtn.left, 260 - 6 - 44);
+
+  // Catalog button width smoothly shrinks to make room for the square search button
+  const expectedSearchLeft = 260 - 6 - 44;
+  const expectedCatWidth = expectedSearchLeft - 6 - 16;
+  assert.equal(atStage2.catalog.width, expectedCatWidth);
 });
 
 test("Reverse scrolling reverses all stages cleanly", () => {
@@ -211,4 +218,54 @@ test("Reverse scrolling reverses all stages cleanly", () => {
   });
   assert.equal(state.shouldFloatNav, false);
   assert.equal(state.shouldFloatSearch, false);
+});
+
+function isEditableElementMock(el) {
+  if (!el) return false;
+  let tag = el.tagName ? el.tagName.toLowerCase() : "";
+  if (tag === "textarea") return true;
+  if (tag === "input") {
+    let type = (el.type || "text").toLowerCase();
+    let nonText = ["button", "submit", "reset", "checkbox", "radio", "range", "file", "color", "image"];
+    return !nonText.includes(type);
+  }
+  return !!el.isContentEditable;
+}
+
+function shouldDismissKeyboard({ activeEl, touchTarget }) {
+  if (!isEditableElementMock(activeEl)) return false;
+  if (!touchTarget) return true;
+  if (activeEl === touchTarget) return false;
+  if (isEditableElementMock(touchTarget)) return false;
+  if (touchTarget.closest && touchTarget.closest(".search-box, .floating-search-box")) return false;
+  return true;
+}
+
+test("Keyboard dismissal helper detects editable fields correctly", () => {
+  assert.equal(isEditableElementMock({ tagName: "input", type: "text" }), true);
+  assert.equal(isEditableElementMock({ tagName: "input", type: "search" }), true);
+  assert.equal(isEditableElementMock({ tagName: "input", type: "number" }), true);
+  assert.equal(isEditableElementMock({ tagName: "textarea" }), true);
+  assert.equal(isEditableElementMock({ tagName: "input", type: "button" }), false);
+  assert.equal(isEditableElementMock({ tagName: "input", type: "checkbox" }), false);
+  assert.equal(isEditableElementMock({ tagName: "div" }), false);
+});
+
+test("Keyboard dismissal blurs when touching outside search input and preserves focus inside search box", () => {
+  const searchInput = { tagName: "input", type: "search", closest: (s) => (s.includes("floating-search-box") ? {} : null) };
+  const clearBtn = { tagName: "button", closest: (s) => (s.includes("floating-search-box") ? {} : null) };
+  const productCard = { tagName: "div", closest: () => null };
+
+  // Touching the search input itself: keep focus
+  assert.equal(shouldDismissKeyboard({ activeEl: searchInput, touchTarget: searchInput }), false);
+
+  // Touching the clear button inside search box: keep focus
+  assert.equal(shouldDismissKeyboard({ activeEl: searchInput, touchTarget: clearBtn }), false);
+
+  // Touching another input: do not blur directly (browser focuses new input)
+  const anotherInput = { tagName: "input", type: "text", closest: () => null };
+  assert.equal(shouldDismissKeyboard({ activeEl: searchInput, touchTarget: anotherInput }), false);
+
+  // Touching outside (card, background, body): dismiss keyboard!
+  assert.equal(shouldDismissKeyboard({ activeEl: searchInput, touchTarget: productCard }), true);
 });

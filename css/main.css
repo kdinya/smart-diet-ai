@@ -5787,7 +5787,7 @@ body.bot-comic-action-blocking #bot-peeker {
     transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
     top 0.24s ease,
     left 0.24s ease,
-    width 0.24s ease,
+    width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
     height 0.24s ease,
     box-shadow 0.24s ease,
     border-color 0.24s ease,
