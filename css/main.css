@@ -112,7 +112,7 @@ button {
   margin-left: 244px;
   max-width: 1380px;
   width: calc(100% - 244px);
-  padding: 34px 42px 108px;
+  padding: 34px 42px 123px;
 }
 .topline {
   display: flex;
@@ -3514,6 +3514,45 @@ body.modal-open {
   letter-spacing: 0.05em;
   color: var(--muted);
 }
+.friends-collapsible {
+  margin-top: 14px;
+}
+.friends-collapsible summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  padding: 6px 0;
+}
+.friends-collapsible summary::-webkit-details-marker {
+  display: none;
+}
+.friends-collapsible summary::marker {
+  display: none;
+}
+.friends-collapsible summary h3 {
+  margin: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.friends-collapsible-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform 0.22s ease;
+  flex-shrink: 0;
+}
+.friends-collapsible[open] .friends-collapsible-icon {
+  transform: rotate(180deg);
+}
+.friends-collapsible #sent-requests,
+.friends-collapsible #sent-shares {
+  margin-top: 8px;
+}
 .friend-card {
   display: flex;
   align-items: center;
@@ -5786,7 +5825,7 @@ body.bot-comic-action-blocking #bot-peeker {
     opacity 0.22s ease,
     transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
     top 0.24s ease,
-    left 0.24s ease,
+    left 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
     width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
     height 0.24s ease,
     box-shadow 0.24s ease,
@@ -5870,10 +5909,15 @@ body.bot-comic-action-blocking #bot-peeker {
   padding: 0;
   box-shadow: 0 4px 14px rgba(33, 55, 45, 0.16);
   cursor: pointer;
+  overflow: hidden;
 }
 .floating-search-btn.is-catalog-mode {
   border-radius: 14px;
   box-shadow: 0 8px 22px #2d553033;
+  transform: none;
+}
+.floating-search-btn.is-catalog-mode.is-visible {
+  transform: none;
 }
 .floating-search-btn.is-active,
 .floating-search-btn[aria-expanded="true"] {

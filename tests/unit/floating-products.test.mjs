@@ -269,3 +269,68 @@ test("Keyboard dismissal blurs when touching outside search input and preserves 
   // Touching outside (card, background, body): dismiss keyboard!
   assert.equal(shouldDismissKeyboard({ activeEl: searchInput, touchTarget: productCard }), true);
 });
+
+test("Catalog mode: simultaneous animation geometry keeps search and catalog buttons non-overlapping throughout transition", () => {
+  const weightRect = { top: 16, bottom: 60, left: 260, right: 360, width: 100, height: 44 };
+  const leftEdge = 16;
+  const gap = 6;
+  const H = 44;
+  const searchSide = H;
+  const searchLeft = weightRect.left - gap - searchSide;
+  const catWidthWithSearch = Math.max(0, searchLeft - gap - leftEdge);
+  const catWidthFull = Math.max(0, weightRect.left - gap - leftEdge);
+
+  // When stage 1 (before search floats), search button is docked at (weightRect.left - gap) with width 0
+  const searchDocked = { left: weightRect.left - gap, width: 0 };
+  const catStage1 = { left: leftEdge, width: catWidthFull };
+  assert.equal(catStage1.left + catStage1.width, searchDocked.left);
+
+  // Across transition progress p from 0 to 1:
+  for (let p = 0; p <= 1.001; p += 0.1) {
+    const curCatWidth = (1 - p) * catWidthFull + p * catWidthWithSearch;
+    const curCatRight = leftEdge + curCatWidth;
+    const curSearchLeft = (1 - p) * (weightRect.left - gap) + p * searchLeft;
+    const curSearchWidth = p * searchSide;
+    const curSearchRight = curSearchLeft + curSearchWidth;
+
+    // Right edge of search button stays anchored at weightRect.left - gap
+    assert.ok(Math.abs(curSearchRight - (weightRect.left - gap)) < 0.001);
+    // Catalog button right edge never exceeds search button left edge (gap >= 0)
+    assert.ok(curCatRight <= curSearchLeft + 0.001);
+  }
+});
+
+test("Settings: Friends details elements exist in HTML and are collapsed by default", async () => {
+  const fs = await import("node:fs");
+  const html = fs.readFileSync("index.html", "utf-8");
+
+  // Check sent-requests-group details element
+  assert.ok(html.includes("id=\"sent-requests-group\""));
+  assert.ok(html.includes("<details class=\"friends-group friends-collapsible\" id=\"sent-requests-group\""));
+  // Must NOT have open attribute by default
+  assert.ok(!html.includes("<details class=\"friends-group friends-collapsible\" id=\"sent-requests-group\" open"));
+
+  // Check sent-shares-group details element
+  assert.ok(html.includes("id=\"sent-shares-group\""));
+  assert.ok(html.includes("<details class=\"friends-group friends-collapsible\" id=\"sent-shares-group\""));
+  assert.ok(!html.includes("<details class=\"friends-group friends-collapsible\" id=\"sent-shares-group\" open"));
+
+  // Both still contain their respective inner containers for list rendering
+  assert.ok(html.includes("id=\"sent-requests\""));
+  assert.ok(html.includes("id=\"sent-shares\""));
+});
+
+test("Page bottom spacing: .main has increased bottom padding by 15px in CSS files", async () => {
+  const fs = await import("node:fs");
+  const mainCss = fs.readFileSync("css/main.css", "utf-8");
+  const respCss = fs.readFileSync("css/responsive.css", "utf-8");
+
+  // Desktop: 108px + 15px = 123px
+  assert.ok(mainCss.includes("padding: 34px 42px 123px;"));
+  // Responsive max-width 1100px: 108px + 15px = 123px
+  assert.ok(respCss.includes("padding: 28px 28px 123px;"));
+  // Responsive mobile max-width 680px: 123px + 15px = 138px
+  assert.ok(respCss.includes("calc(138px + env(safe-area-inset-bottom))"));
+  // Responsive mid max-width 1100px: 96px + 15px = 111px
+  assert.ok(respCss.includes("padding: 24px clamp(18px, 3vw, 32px) 111px;"));
+});

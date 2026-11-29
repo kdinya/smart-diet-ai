@@ -2697,14 +2697,42 @@
                     <h3 data-i18n="myFriends">Friends</h3>
                     <div id="friends-list"></div>
                   </div>
-                  <div class="friends-group">
-                    <h3 data-i18n="sentRequests">Sent requests</h3>
+                  <details class="friends-group friends-collapsible" id="sent-requests-group">
+                    <summary>
+                      <h3 data-i18n="sentRequests">Sent requests</h3>
+                      <svg
+                        class="friends-collapsible-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </summary>
                     <div id="sent-requests"></div>
-                  </div>
-                  <div class="friends-group">
-                    <h3 data-i18n="sentShares">Sent products</h3>
+                  </details>
+                  <details class="friends-group friends-collapsible" id="sent-shares-group">
+                    <summary>
+                      <h3 data-i18n="sentShares">Sent products</h3>
+                      <svg
+                        class="friends-collapsible-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </summary>
                     <div id="sent-shares"></div>
-                  </div>
+                  </details>
                 </div>
               </div>
               <div class="friends-group">
@@ -16112,8 +16140,8 @@
             origCatBtn?.classList.remove("is-floating-clone");
           }
 
+          searchBtn?.classList.add("is-catalog-mode");
           if (shouldFloatSearch) {
-            searchBtn?.classList.add("is-catalog-mode");
             searchBtn?.classList.add("is-visible");
             if (searchBtn) {
               searchBtn.style.top = topY + "px";
@@ -16125,12 +16153,17 @@
             origSearchToggle?.classList.add("is-floating-clone");
           } else {
             searchBtn?.classList.remove("is-visible");
-            origSearchToggle?.classList.remove("is-floating-clone");
-            if (!shouldFloatNav) {
-              searchBox?.classList.remove("is-open");
-              floatingSearchOpen = false;
-              searchBtn?.classList.remove("is-active");
+            if (searchBtn) {
+              searchBtn.style.top = topY + "px";
+              searchBtn.style.left = (weightRect.left - gap) + "px";
+              searchBtn.style.width = "0px";
+              searchBtn.style.height = searchSide + "px";
+              searchBtn.setAttribute("aria-expanded", "false");
             }
+            origSearchToggle?.classList.remove("is-floating-clone");
+            searchBox?.classList.remove("is-open");
+            floatingSearchOpen = false;
+            searchBtn?.classList.remove("is-active");
           }
 
           // Search box positioning
