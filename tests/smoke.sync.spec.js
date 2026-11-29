@@ -631,6 +631,7 @@ test.describe('Smoke: product sharing', () => {
     await expect(page.locator('#notif-stack .toast-msg').last()).toContainText('Product sent.');
 
     await openView(page, 'settings');
+    await page.locator('#sent-shares-group summary').click();
     await expect(page.locator('#sent-shares')).toContainText('Bob');
     await expect(page.locator('#sent-shares')).toContainText('Oats');
     await page.click('[data-share-recall]');

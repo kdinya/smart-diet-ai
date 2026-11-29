@@ -39,7 +39,7 @@
         rel="stylesheet"
     /></noscript>
     <script src="./vendor/supabase-js-2.117.3.js"></script>
-    <link rel="stylesheet" href="./css/main.css?v=325" />
+    <link rel="stylesheet" href="./css/main.css?v=326" />
     <link rel="stylesheet" href="./css/responsive.css?v=325" />
     <style id="friends-collapsible-critical">
       .friends-collapsible summary,
@@ -11946,8 +11946,6 @@
       window.addEventListener(
         "scroll",
         () => {
-          let active = document.activeElement;
-          if (isEditableElement(active)) active.blur();
           if (
             currentAppView === "products" &&
             !document.querySelector(".modal-back.open,.chat-panel.open")
