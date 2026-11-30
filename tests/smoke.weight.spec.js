@@ -568,7 +568,7 @@ test('a pediatric profile does not receive the adult goal-transition dialog', as
   expect((await readStore(page)).prefs.pace).toBe(20);
 });
 
-test('a new lower weigh-in automatically refreshes formula-owned goals but leaves manual goals intact', async ({ page }) => {
+test('a new lower weigh-in offers the recalculated plan and keeps formula-owned goals until it is accepted', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-24T12:00:00') });
   const prefs = { ...BASE_PREFS, age: 35, sex: 'male', height: 180, currentWeight: 100, currentWeightDate: '2026-10-01', targetWeight: 80, activity: 'low', pace: 20, kcal: 2236, protein: 160, carbs: 200, fat: 70 };
   await openApp(page, { prefs, foods: [], weights: [] });
@@ -581,11 +581,14 @@ test('a new lower weigh-in automatically refreshes formula-owned goals but leave
   await page.locator('[data-action="add-weight"]').first().click();
   await page.fill('#weight-value', '90');
   await page.locator('#weight-save').click();
-  const automatic = await readStore(page);
   const expected = await page.evaluate(() => formulaRecommendation({ ...state.prefs, currentWeight: 90 }));
-  expect(automatic.prefs.kcal).not.toBe(initial);
-  expect(automatic.prefs.kcal).toBe(expected.kcal);
-  expect(automatic.prefs.recommendation.kcal).toBe(expected.kcal);
+  expect(expected.kcal).toBeLessThan(initial);
+  await expect(page.locator('#weight-goal-modal')).toHaveClass(/open/);
+  await expect(page.locator('#weight-goal-kcal')).toHaveValue(String(expected.kcal));
+  expect((await readStore(page)).prefs.kcal).toBe(initial);
+  await page.locator('#weight-goal-cancel').click();
+  await expect(page.locator('#weight-goal-modal')).not.toHaveClass(/open/);
+  expect((await readStore(page)).prefs.kcal).toBe(initial);
   await openView(page, 'settings');
   await expect(page.locator('#daily-rec-result')).toContainText(`${expected.kcal} kcal`);
   await expect(page.locator('#daily-rec-weight')).toContainText('90.0 kg (entered 24.11)');
@@ -606,7 +609,28 @@ test('a new lower weigh-in automatically refreshes formula-owned goals but leave
   expect(afterManual.prefs.kcal).toBe(1600);
 });
 
-test('deleting the newest active weigh-in restores the prior formula-based recommendation', async ({ page }) => {
+test('accepting the plan offered after a lower weigh-in saves the recalculated goals', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-24T12:00:00') });
+  const prefs = { ...BASE_PREFS, age: 35, sex: 'male', height: 180, currentWeight: 100, currentWeightDate: '2026-10-01', targetWeight: 80, activity: 'low', pace: 20 };
+  await openApp(page, { prefs, foods: [], weights: [] });
+  const initial = await page.evaluate(() => {
+    const recommendation = formulaRecommendation({ ...state.prefs, currentWeight: 100 });
+    state.prefs = { ...state.prefs, ...recommendation, recommendation };
+    save();
+    return recommendation.kcal;
+  });
+  await page.locator('[data-action="add-weight"]').first().click();
+  await page.fill('#weight-value', '88');
+  await page.locator('#weight-save').click();
+  await expect(page.locator('#weight-goal-modal')).toHaveClass(/open/);
+  const offered = Number(await page.locator('#weight-goal-kcal').inputValue());
+  expect(offered).toBeLessThan(initial);
+  await page.locator('#weight-goal-apply').click();
+  await expect(page.locator('#weight-goal-modal')).not.toHaveClass(/open/);
+  expect((await readStore(page)).prefs.kcal).toBe(offered);
+});
+
+test('deleting the newest active weigh-in keeps saved goals and shows the prior formula-based recommendation', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-24T12:00:00') });
   const prefs = { ...BASE_PREFS, age: 35, sex: 'male', height: 180, currentWeight: 100, currentWeightDate: '2026-10-01', targetWeight: 80, activity: 'low', pace: 20 };
   await openApp(page, { prefs, foods: [], weights: [
@@ -624,12 +648,14 @@ test('deleting the newest active weigh-in restores the prior formula-based recom
   await openView(page, 'stats');
   await autoConfirm(page, true);
   await page.locator('#weight-history [data-delete-weight="2026-11-23"]').click();
-  const restored = await readStore(page);
+  const kept = await readStore(page);
   const previousRecommendation = await page.evaluate(() => formulaRecommendation({ ...state.prefs, currentWeight: 85 }));
-  expect(restored.prefs.kcal).not.toBe(latestRecommendation);
-  expect(restored.prefs.kcal).toBe(previousRecommendation.kcal);
+  expect(kept.prefs.kcal).toBe(latestRecommendation);
+  expect(previousRecommendation.kcal).not.toBe(latestRecommendation);
   expect(await page.evaluate(() => currentWeightInfo().value)).toBe(85);
-  expect(restored.prefs.goalPlans.find(plan => plan.from === '2026-11-20')).toEqual({ from: '2026-11-20', kcal: 1800, protein: 120, carbs: 180, fat: 60 });
+  expect(kept.prefs.goalPlans.find(plan => plan.from === '2026-11-20')).toEqual({ from: '2026-11-20', kcal: 1800, protein: 120, carbs: 180, fat: 60 });
+  await openView(page, 'settings');
+  await expect(page.locator('#daily-rec-result')).toContainText(`${previousRecommendation.kcal} kcal`);
 });
 
 test('reaching a target offers a one-time, optional transition to maintenance', async ({ page }) => {
