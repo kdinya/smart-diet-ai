@@ -1348,3 +1348,28 @@ test.describe('Smoke: assistant quiet mode', () => {
     await expect(page.locator('#bot-comic .bot-comic-text')).toHaveText('Need your answer');
   });
 });
+
+test.describe("Smoke: assistant chat compose and send", () => {
+  test("typing message in chat and clicking send dispatches on first click and resets input", async ({ page }) => {
+    await openApp(page, {
+      prefs: { ...BASE_PREFS, botMode: "fab", lang: "uk" },
+      products: [],
+      foods: [],
+      weights: [],
+    });
+    await openDietitianChat(page);
+
+    const input = page.locator("#chat-input");
+    const send = page.locator("#chat-send");
+    await input.fill("Яблуко 200г");
+    await input.focus();
+    await expect(input).toBeFocused();
+
+    // First click on send button dispatches message immediately
+    await send.click();
+
+    await expect(page.locator("#chatbox .bubble.user")).toHaveText("Яблуко 200г");
+    await expect(input).toHaveValue("");
+    await expect(input).not.toBeFocused();
+  });
+});
