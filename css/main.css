@@ -294,6 +294,19 @@ button {
   padding-top: 4px;
   border-top: 1px dashed var(--line);
 }
+.composite-ingredient-remove-row {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.composite-ingredient-card.collapsed .composite-ingredient-remove-row {
+  display: none;
+}
+#composite-modal .modal {
+  width: min(520px, calc(100vw - 28px));
+  max-width: 100%;
+  min-width: 0;
+}
 .composite-product-component.is-disabled,
 .food-components-detail .product-addon-item.is-disabled {
   opacity: 0.55;
