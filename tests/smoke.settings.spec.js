@@ -26,10 +26,13 @@ test.describe('Smoke: app version', () => {
       latest: APP_RELEASES[APP_RELEASES.length - 1],
     }));
     expect(release.newestFirst[0]).toBe(release.version);
-    expect(release.latest.description.en).toBe('Modularized localization dictionaries for improved loading and streamlined updates.');
-    expect(release.latest.description.uk).toBe('Модуляризація словників локалізації для швидшого завантаження та зручніших оновлень.');
-    expect(release.latest.added.en.some((item) => item.includes('translation dictionaries'))).toBe(true);
-    expect(release.latest.added.uk.some((item) => item.includes('словники перекладів'))).toBe(true);
+    expect(release.latest.description.en).toBe("Unified friend settings, always-available meal actions, and a responsive scroll-to-top companion.");
+    expect(release.latest.description.uk).toBe("Об'єднані налаштування друзів, завжди доступні дії для прийомів їжі та динамічна кнопка переміщення вгору.");
+    expect(release.latest.added.en.some((item) => item.includes("Always visible meal action"))).toBe(true);
+    expect(release.latest.added.uk.some((item) => item.includes("Постійно видима кнопка дії"))).toBe(true);
+    const v12 = await page.evaluate(() => APP_RELEASES.find((item) => item.version === '2026.11.12'));
+    expect(v12.added.en.some((item) => item.includes('translation dictionaries'))).toBe(true);
+    expect(v12.added.uk.some((item) => item.includes('словники перекладів'))).toBe(true);
     const v11 = await page.evaluate(() => APP_RELEASES.find((item) => item.version === '2026.11.11'));
     expect(v11.added.en.some((item) => item.includes('last sign-in date and time'))).toBe(true);
     expect(v11.added.uk.some((item) => item.includes('дату й час останнього входу'))).toBe(true);

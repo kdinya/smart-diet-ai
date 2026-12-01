@@ -563,7 +563,7 @@ test.describe('Smoke: product sharing', () => {
     await expect(bob.page.locator('#inbox-body')).toContainText('Oats');
     await bob.page.click('[data-share-accept]');
     await expect(bob.page.locator('#inbox-modal')).toHaveClass(/open/);
-    await expect(bob.page.locator('#inbox-body')).toContainText('All goodies saved!');
+    await expect(bob.page.locator('#inbox-body')).toContainText('All shared products saved!');
     await bob.page.click('#inbox-modal [data-close-inbox]');
     await expect(bob.page.locator('#inbox-modal')).not.toHaveClass(/open/);
     await expect.poll(async () => (await readStore(bob.page)).products.map((item) => item.name)).toEqual(['Oats']);
