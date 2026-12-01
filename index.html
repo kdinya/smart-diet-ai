@@ -39,7 +39,7 @@
         rel="stylesheet"
     /></noscript>
     <script src="./vendor/supabase-js-2.117.3.js"></script>
-    <link rel="stylesheet" href="./css/main.css?v=328" />
+    <link rel="stylesheet" href="./css/main.css?v=329" />
     <link rel="stylesheet" href="./css/responsive.css?v=325" />
     <style id="friends-collapsible-critical">
       .friends-collapsible summary,
@@ -2719,6 +2719,10 @@
                   Sign in to add friends.
                 </p>
                 <div id="friends-signed" class="hidden">
+                  <div class="friends-group">
+                    <h3 data-i18n="myFriends">Friends</h3>
+                    <div id="friends-list"></div>
+                  </div>
                   <details class="friends-group friends-collapsible" id="friend-invite-group">
                     <summary
                       class="friends-collapsible-summary"
@@ -2806,14 +2810,35 @@
                       </div>
                     </div>
                   </details>
-                  <div class="friends-group">
-                    <h3 data-i18n="incomingRequests">Incoming requests</h3>
-                    <div id="friend-requests"></div>
-                  </div>
-                  <div class="friends-group">
-                    <h3 data-i18n="myFriends">Friends</h3>
-                    <div id="friends-list"></div>
-                  </div>
+                  <details class="friends-group friends-collapsible" id="incoming-requests-group">
+                    <summary
+                      class="friends-collapsible-summary"
+                      style="display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; padding: 6px 0; -webkit-tap-highlight-color: transparent;"
+                    >
+                      <h3
+                        data-i18n="incomingRequests"
+                        style="margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); display: inline-flex; align-items: center; cursor: pointer;"
+                      >
+                        Incoming requests
+                      </h3>
+                      <svg
+                        class="friends-collapsible-icon"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                        style="width: 16px; height: 16px; min-width: 16px; max-width: 16px; min-height: 16px; max-height: 16px; color: var(--muted); flex-shrink: 0; transition: transform 0.22s ease;"
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </summary>
+                    <div id="friend-requests" style="margin-top: 8px;"></div>
+                  </details>
                   <details class="friends-group friends-collapsible" id="sent-requests-group">
                     <summary
                       class="friends-collapsible-summary"
@@ -11139,6 +11164,7 @@
         );
         window.updateScrollTopSide?.();
         requestAnimationFrame(() => {
+          window.syncScrollTopVisibility?.();
           syncFloatingWeight();
           syncFloatingNutrition();
           syncFloatingProducts();
@@ -19134,6 +19160,28 @@
         let curSide = botSide || state?.prefs?.botSide || "right";
         btn.classList.toggle("on-right", curSide === "left");
       };
+      const SCROLL_TOP_THRESHOLD = 200;
+      function syncScrollTopVisibility() {
+        let btn = document.getElementById("scroll-to-top-btn");
+        if (!btn) return;
+        let y =
+          window.scrollY ||
+          document.documentElement.scrollTop ||
+          document.body.scrollTop ||
+          0;
+        let visible = y >= SCROLL_TOP_THRESHOLD;
+        btn.classList.toggle("is-visible", visible);
+        btn.setAttribute("aria-hidden", visible ? "false" : "true");
+        btn.tabIndex = visible ? 0 : -1;
+      }
+      window.syncScrollTopVisibility = syncScrollTopVisibility;
+      window.addEventListener("scroll", syncScrollTopVisibility, {
+        passive: true,
+      });
+      window.addEventListener("resize", syncScrollTopVisibility, {
+        passive: true,
+      });
+      syncScrollTopVisibility();
       let sTopBtn = document.getElementById("scroll-to-top-btn");
       if (sTopBtn) {
         sTopBtn.addEventListener("click", () => {
