@@ -39,7 +39,7 @@
         rel="stylesheet"
     /></noscript>
     <script src="./vendor/supabase-js-2.117.3.js"></script>
-    <link rel="stylesheet" href="./css/main.css?v=327" />
+    <link rel="stylesheet" href="./css/main.css?v=328" />
     <link rel="stylesheet" href="./css/responsive.css?v=325" />
     <style id="friends-collapsible-critical">
       .friends-collapsible summary,
@@ -6812,6 +6812,7 @@
         previousAI = null;
       const lang = () => (state.prefs.lang === "uk" ? "uk" : "en"),
         t = (k) => I[lang()][k] || I.en[k] || k,
+        hasT = (k) => Boolean((I[lang()] && I[lang()][k]) || (I.en && I.en[k])),
         toastT = (k) => I[lang()][k + "Fun"] || t(k),
         esc = (s) =>
           String(s ?? "").replace(
@@ -14758,10 +14759,10 @@
                 let isUk = lang() === "uk";
                 let defaultTitle = isUk
                   ? "Усі надіслані продукти збережено! 🥑🎉"
-                  : "All shared products saved! 🥑🎉";
+                  : "All goodies saved! 🥑🎉";
                 let defaultDesc = isUk
                   ? "Усі продукти від друзів успішно збережено до списку ваших продуктів. Можна закривати вікно!"
-                  : "All shared products are safely saved to your products list. You can close this window whenever you're ready!";
+                  : "Your inbox is now empty — all the tasty foods are safely in your products. You can close this window whenever you're ready!";
                 let rawTitle = t("inboxAllSavedTitle");
                 let rawDesc = t("inboxAllSavedDesc");
                 let titleVal = (!rawTitle || rawTitle === "inboxAllSavedTitle") ? defaultTitle : rawTitle;
