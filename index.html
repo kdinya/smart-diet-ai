@@ -6298,12 +6298,17 @@
           added: {
             en: [
               "Scroll-to-top button that appears after scrolling down.",
+              "Remove ingredients while editing a composite dish.",
             ],
             uk: [
               "Кнопка переходу вгору, що з’являється після прокручування.",
+              "Видалення складників під час редагування складної страви.",
             ],
           },
-          fixed: { en: [], uk: [] },
+          fixed: {
+            en: ["Ingredient controls in the composite dish window stay inside the window."],
+            uk: ["Елементи керування складниками у вікні складної страви більше не виходять за його межі."],
+          },
           improved: {
             en: [
               "Friends settings are grouped in a clearer order, with invites and incoming requests collapsed by default.",
@@ -7862,7 +7867,7 @@
             let id = esc(ing.id),
               enabled = ing.enabled !== false,
               isOpen = openCompanions.has(ing.id);
-            return `<div class="component-card composite-ingredient-card${enabled ? "" : " is-disabled"}${isOpen ? "" : " collapsed"}" data-ingredient-id="${id}"><div class="companion-top"><label class="companion-toggle-label"><input type="checkbox" data-composite-ingredient-enabled="${id}"${enabled ? " checked" : ""} aria-label="${t("includeIngredient").replace("{name}", esc(ing.name))}"><span class="companion-name">${esc(ing.name)}</span></label><div class="companion-actions"><button type="button" class="companion-toggle" data-companion-toggle="${id}" aria-expanded="${isOpen}" aria-label="${t(isOpen ? "companionCollapse" : "companionExpand")}" title="${t(isOpen ? "companionCollapse" : "companionExpand")}"><span class="product-chevron" aria-hidden="true"></span></button></div></div><div class="companion-controls is-single"><div class="companion-field"><span class="companion-field-label">${t("amountG")}</span><div class="companion-input-wrap"><input type="number" inputmode="decimal" min="0" step="any" data-ingredient-grams="${id}" value="${n(ing.grams)}" ${enabled ? "" : "disabled"} aria-label="${t("amountG")}"><span class="companion-unit">${t("g")}</span></div></div></div><div class="companion-nutrition" data-ingredient-macros="${id}"><span class="companion-grams">${n(ing.grams)} ${t("g")}</span> · <span class="companion-kcal"><strong>${Math.round(+ing.kcal || 0)}</strong> ${t("kcal")}</span> · <span class="companion-macros">${t("proteinShort")} ${n(ing.protein)} · ${t("fatShort")} ${n(ing.fat)} · ${t("carbsShort")} ${n(ing.carbs)} ${t("g")}</span></div></div>`;
+            return `<div class="component-card composite-ingredient-card${enabled ? "" : " is-disabled"}${isOpen ? "" : " collapsed"}" data-ingredient-id="${id}"><div class="companion-top"><label class="companion-toggle-label"><input type="checkbox" data-composite-ingredient-enabled="${id}"${enabled ? " checked" : ""} aria-label="${t("includeIngredient").replace("{name}", esc(ing.name))}"><span class="companion-name">${esc(ing.name)}</span></label><div class="companion-actions"><button type="button" class="companion-toggle" data-companion-toggle="${id}" aria-expanded="${isOpen}" aria-label="${t(isOpen ? "companionCollapse" : "companionExpand")}" title="${t(isOpen ? "companionCollapse" : "companionExpand")}"><span class="product-chevron" aria-hidden="true"></span></button><button type="button" class="del companion-remove" data-composite-ingredient-remove="${id}" aria-label="${t("ingredientRemove").replace("{name}", esc(ing.name))}" title="${t("ingredientRemove").replace("{name}", esc(ing.name))}">${TRASH}</button></div></div><div class="companion-controls is-single"><div class="companion-field"><span class="companion-field-label">${t("amountG")}</span><div class="companion-input-wrap"><input type="number" inputmode="decimal" min="0" step="any" data-ingredient-grams="${id}" value="${n(ing.grams)}" ${enabled ? "" : "disabled"} aria-label="${t("amountG")}"><span class="companion-unit">${t("g")}</span></div></div></div><div class="companion-nutrition" data-ingredient-macros="${id}"><span class="companion-grams">${n(ing.grams)} ${t("g")}</span> · <span class="companion-kcal"><strong>${Math.round(+ing.kcal || 0)}</strong> ${t("kcal")}</span> · <span class="companion-macros">${t("proteinShort")} ${n(ing.protein)} · ${t("fatShort")} ${n(ing.fat)} · ${t("carbsShort")} ${n(ing.carbs)} ${t("g")}</span></div></div>`;
           })
           .join("");
       }
@@ -8533,7 +8538,16 @@
         }
       });
       $("#composite-ingredients-list").addEventListener("click", (e) => {
-        onCompanionToggleClick(e);
+        if (onCompanionToggleClick(e)) return;
+        let rm = e.target.closest("[data-composite-ingredient-remove]");
+        if (!rm) return;
+        let id = rm.dataset.compositeIngredientRemove;
+        currentCompositeIngredients = currentCompositeIngredients.filter(
+          (x) => x.id !== id,
+        );
+        openCompanions.delete(id);
+        renderCompositeIngredients();
+        updateCompositeSummary();
       });
       $("#composite-save-btn").onclick = async () => {
         let name = $("#composite-name").value.trim().slice(0, LIM.name);
