@@ -283,6 +283,13 @@ button {
   gap: 4px;
   padding: 7px 10px;
 }
+#composite-ingredients-list {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.composite-ingredient-card {
+  min-width: 0;
+}
 .composite-ingredient-card .companion-nutrition {
   padding-top: 4px;
   border-top: 1px dashed var(--line);
@@ -445,6 +452,8 @@ button {
   width: 17px;
   height: 17px;
   flex: 0 0 17px;
+  min-height: 0;
+  padding: 0;
   accent-color: var(--green);
   cursor: pointer;
   margin: 0;

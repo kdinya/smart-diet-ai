@@ -247,7 +247,8 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     const pitaCard = page.locator(`#composite-ingredients-list [data-ingredient-id="${PITA}"]`);
     await expect(pitaCard).toHaveClass(/component-card/);
     await expect(pitaCard.locator('[data-edit-ingredient], [data-delete-ingredient]')).toHaveCount(0);
-    await expect(pitaCard.locator('.companion-actions button')).toHaveCount(1);
+    await expect(pitaCard.locator('.companion-actions button')).toHaveCount(2);
+    await expect(pitaCard.locator(`[data-composite-ingredient-remove="${PITA}"]`)).toHaveCount(1);
     await pitaCard.locator('[data-companion-toggle]').click();
     await page.fill(`#composite-ingredients-list [data-ingredient-grams="${PITA}"]`, '200');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
@@ -676,5 +677,41 @@ test.describe('Smoke: composite portion normalization', () => {
     stored = await readStore(page);
     expect(stored.foods[0].grams).toBe(100);
     expect(stored.foods[0].components.find((item) => item.id === 'beet')).toMatchObject({ grams: 100, enabled: true });
+  });
+});
+
+test.describe('Smoke: composite dish editor ingredients', () => {
+  const beet = { id: 'e-beet', name: 'Boiled beet', grams: 100, kcal: 40, protein: 1, fat: 0, carbs: 9 };
+  const mayo = { id: 'e-mayo', name: 'Homemade mayonnaise with a very long product name', grams: 100, kcal: 600, protein: 1, fat: 60, carbs: 1 };
+  const dish = { id: 'e-dish', name: 'Beet salad', grams: 200, kcal: 360, protein: 2, fat: 30, carbs: 14, components: [{ id: 'e-beet', grams: 150 }, { id: 'e-mayo', grams: 50, enabled: false }] };
+
+  test('ingredient controls stay inside the composite dialog at 360px', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [dish, beet, mayo], foods: [], weights: [] });
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.evaluate(() => openCompositeModal(state.products.find((p) => p.id === 'e-dish')));
+    await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(2);
+    const fit = await page.evaluate(() => {
+      const modal = document.querySelector('#composite-modal .modal').getBoundingClientRect();
+      const outside = [...document.querySelectorAll('#composite-ingredients-list .component-card')].filter((card) => {
+        const box = card.getBoundingClientRect();
+        return [...card.querySelectorAll('.companion-toggle, .companion-remove, input[type="checkbox"]')].some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.right > box.right || box.right > modal.right;
+        });
+      }).length;
+      return { outside, pageOverflow: document.documentElement.scrollWidth > window.innerWidth };
+    });
+    expect(fit).toEqual({ outside: 0, pageOverflow: false });
+  });
+
+  test('an ingredient can be removed while editing a composite dish', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [dish, beet, mayo], foods: [], weights: [] });
+    await page.evaluate(() => openCompositeModal(state.products.find((p) => p.id === 'e-dish')));
+    await page.locator('#composite-ingredients-list [data-composite-ingredient-remove="e-mayo"]').click();
+    await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(1);
+    await expect(page.locator('#composite-ingredients-list')).not.toContainText('Homemade mayonnaise');
+    await page.click('#composite-save-btn');
+    await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
+    await expect.poll(() => page.evaluate(() => state.products.find((p) => p.id === 'e-dish').components.map((c) => c.id))).toEqual(['e-beet']);
   });
 });
