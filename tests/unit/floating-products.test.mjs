@@ -237,7 +237,8 @@ function shouldDismissKeyboard({ activeEl, touchTarget }) {
   if (!touchTarget) return true;
   if (activeEl === touchTarget) return false;
   if (isEditableElementMock(touchTarget)) return false;
-  if (touchTarget.closest && touchTarget.closest(".search-box, .floating-search-box")) return false;
+  if (touchTarget.closest && touchTarget.closest("button, [role='button'], .btn, .chat-send-btn, a, input[type='button'], input[type='submit']")) return false;
+  if (touchTarget.closest && touchTarget.closest(".search-box, .floating-search-box, .chat-compose")) return false;
   return true;
 }
 
@@ -268,6 +269,15 @@ test("Keyboard dismissal blurs when touching outside search input and preserves 
 
   // Touching outside (card, background, body): dismiss keyboard!
   assert.equal(shouldDismissKeyboard({ activeEl: searchInput, touchTarget: productCard }), true);
+
+  // Touching chat send button while typing: do not dismiss keyboard prematurely so click can fire
+  const chatInput = { tagName: "textarea", closest: (s) => (s.includes("chat-compose") ? {} : null) };
+  const chatSendBtn = { tagName: "button", closest: (s) => (s.includes("chat-send-btn") || s.includes("button") ? {} : null) };
+  assert.equal(shouldDismissKeyboard({ activeEl: chatInput, touchTarget: chatSendBtn }), false);
+
+  // Touching inside chat compose: do not dismiss keyboard
+  const chatComposeChild = { tagName: "div", closest: (s) => (s.includes("chat-compose") ? {} : null) };
+  assert.equal(shouldDismissKeyboard({ activeEl: chatInput, touchTarget: chatComposeChild }), false);
 });
 
 test("Catalog mode: simultaneous animation geometry keeps search and catalog buttons non-overlapping throughout transition", () => {
@@ -350,4 +360,21 @@ test("Page bottom spacing: .main has increased bottom padding by 15px in CSS fil
   assert.ok(respCss.includes("calc(138px + env(safe-area-inset-bottom))"));
   // Responsive mid max-width 1100px: 96px + 15px = 111px
   assert.ok(respCss.includes("padding: 24px clamp(18px, 3vw, 32px) 111px;"));
+});
+
+test("Chat send and Ask send buttons wire pointerdown preventDefault and dismissKeyboard excludes buttons and chat compose in index.html", async () => {
+  const fs = await import("fs");
+  const html = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+
+  // In dismissKeyboardIfOutside: excludes buttons, links and chat-compose container
+  assert.match(html, /target\.closest[\s\S]*?\.chat-send-btn/);
+  assert.match(html, /\.floating-search-box, \.products-search-wrap, \.search-box, \.search-wrap, \.input-wrap, \.chat-compose, \.modal/);
+
+  // #chat-send and #ask-send preventDefault on pointerdown so virtual keyboard is not dismissed before click
+  assert.match(html, /\("#chat-send"\)\.addEventListener\("pointerdown",\s*\(e\)\s*=>\s*\{\s*e\.preventDefault\(\);?\s*\}\);/);
+  assert.match(html, /\("#ask-send"\)\.addEventListener\("pointerdown",\s*\(e\)\s*=>\s*\{\s*e\.preventDefault\(\);?\s*\}\);/);
+
+  // Both handlers clean up input and blur active input after dispatch
+  assert.match(html, /\("#chat-send"\)\.onclick\s*=\s*\(\)\s*=>[\s\S]*?\("#chat-input"\)\.blur\(\);/);
+  assert.match(html, /async function sendAsk\(\)[\s\S]*?input\.blur\(\);/);
 });

@@ -6366,12 +6366,14 @@
           },
           fixed: {
             en: [
+              "Sending messages in the dietitian chat sends immediately on the first tap without being interrupted by virtual keyboard dismissal.",
               "Add-ons of a product are counted exactly as entered and no longer change with the number of portions of the main product when adding or editing a meal.",
               "Older entries of a product with add-ons logged for several portions open again with add-on editing.",
               "Add-ons are collapsed by default when editing a meal entry.",
               "A new weigh-in again offers to switch to the recalculated daily plan instead of changing weight-loss goals automatically.",
             ],
             uk: [
+              "Повідомлення в діалозі дієтолога відправляються відразу після першого натискання без скасування відправки через закриття віртуальної клавіатури.",
               "Додаткові продукти рахуються рівно в тій кількості, яку вказано, і більше не залежать від кількості порцій основного продукту під час додавання та редагування прийому їжі.",
               "Старі записи продукту з додатками на кілька порцій знову відкриваються з редагуванням додатків.",
               "Додаткові продукти за замовчуванням згорнуті у вікні редагування прийому їжі.",
@@ -11915,25 +11917,52 @@
         if (target) {
           if (active === target || active.contains(target)) return;
           if (isEditableElement(target)) return;
+          if (
+            target.closest &&
+            target.closest(
+              "button, [role='button'], .btn, .chat-send-btn, a, input[type='button'], input[type='submit']",
+            )
+          )
+            return;
           let container = active.closest(
-            ".floating-search-box, .products-search-wrap, .search-box, .search-wrap, .input-wrap"
+            ".floating-search-box, .products-search-wrap, .search-box, .search-wrap, .input-wrap, .chat-compose, .modal",
           );
           if (container && container.contains(target)) return;
         }
         active.blur();
       }
-      window.addEventListener("touchstart", (e) => {
-        dismissKeyboardIfOutside(e.target);
-      }, { passive: true });
-      window.addEventListener("pointerdown", (e) => {
-        if (e.pointerType === "touch" || e.pointerType === "pen") {
+      window.addEventListener(
+        "touchstart",
+        (e) => {
           dismissKeyboardIfOutside(e.target);
-        }
-      }, { passive: true });
-      window.addEventListener("touchmove", () => {
-        let active = document.activeElement;
-        if (isEditableElement(active)) active.blur();
-      }, { passive: true });
+        },
+        { passive: true },
+      );
+      window.addEventListener(
+        "pointerdown",
+        (e) => {
+          if (e.pointerType === "touch" || e.pointerType === "pen") {
+            dismissKeyboardIfOutside(e.target);
+          }
+        },
+        { passive: true },
+      );
+      window.addEventListener(
+        "touchmove",
+        (e) => {
+          if (
+            e.target &&
+            e.target.closest &&
+            e.target.closest(
+              ".chat-compose, button, [role='button'], .btn, .chat-send-btn",
+            )
+          )
+            return;
+          let active = document.activeElement;
+          if (isEditableElement(active)) active.blur();
+        },
+        { passive: true },
+      );
       if ("scrollRestoration" in history) {
         try {
           history.scrollRestoration = "manual";
@@ -15204,6 +15233,9 @@
           if (!d.contains(e.target)) d._close();
         }),
       );
+      $("#chat-send").addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+      });
       $("#chat-send").onclick = () => {
         let product = $("#chat-input").value.trim();
         if (!product) return toast(toastT("pleaseFood"));
@@ -15217,6 +15249,7 @@
         addBubble(product, "user");
         $("#chat-input").value = "";
         autosizeChat();
+        $("#chat-input").blur();
         let pending = addBubble(t("thinking"), "ai");
         pending.dataset.chatId = id;
         pending.dataset.chatGeneration = String(dietitianChatGeneration);
@@ -22166,6 +22199,7 @@
         askBubble(q, "user");
         input.value = "";
         autosizeAsk();
+        input.blur();
         let send = $("#ask-send"),
           pending = askBubble(t("askThinking"), "ai");
         send.disabled = true;
@@ -22209,6 +22243,9 @@
         chooseAskProductAction("diary");
       $("#ask-close").onclick = closeAsk;
       $("#ask-clear").onclick = clearAsk;
+      $("#ask-send").addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+      });
       $("#ask-send").onclick = sendAsk;
       $("#ask-input").addEventListener("input", autosizeAsk);
       $("#ask-input").addEventListener("keydown", (e) => {
