@@ -2003,6 +2003,9 @@ if (peeker) {
       let sel = $("#pref-bot-side");
       if (sel) sel.value = side;
       positionPoppedFab();
+      if (typeof window.updateScrollTopSide === "function") {
+        window.updateScrollTopSide(side);
+      }
     }
   };
   async function settle(side, dx, vx) {
@@ -2022,6 +2025,9 @@ if (peeker) {
     }
   }
   async function fling(side, dx, vx) {
+    if (typeof window.updateScrollTopSide === "function") {
+      window.updateScrollTopSide(side);
+    }
     let from = sideOf(),
       sA = flipOf(from),
       sB = flipOf(side),

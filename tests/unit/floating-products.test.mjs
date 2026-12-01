@@ -378,3 +378,60 @@ test("Chat send and Ask send buttons wire pointerdown preventDefault and dismiss
   assert.match(html, /\("#chat-send"\)\.onclick\s*=\s*\(\)\s*=>[\s\S]*?\("#chat-input"\)\.blur\(\);/);
   assert.match(html, /async function sendAsk\(\)[\s\S]*?input\.blur\(\);/);
 });
+
+test("Settings: Friends invite controls are grouped in collapsed details while app-users remains outside", async () => {
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf-8");
+
+  // #friend-invite-group details exists and is closed by default
+  assert.ok(html.includes('<details class="friends-group friends-collapsible" id="friend-invite-group">'));
+  assert.ok(!html.includes('<details class="friends-group friends-collapsible" id="friend-invite-group" open'));
+
+  // Contains my friend code, invite, share-app, and friend-code-input inside #friend-invite-group
+  const groupSlice = html.slice(html.indexOf('id="friend-invite-group"'), html.indexOf('id="sent-requests-group"'));
+  assert.ok(groupSlice.includes('id="my-friend-code"'));
+  assert.ok(groupSlice.includes('id="invite-friend"'));
+  assert.ok(groupSlice.includes('id="share-app"'));
+  assert.ok(groupSlice.includes('id="friend-code-input"'));
+  assert.ok(groupSlice.includes('id="friend-add"'));
+
+  // #app-users remains intact and NOT inside #friend-invite-group
+  assert.ok(html.includes('id="app-users"'));
+  assert.ok(!groupSlice.includes('id="app-users"'));
+});
+
+test("Meals: action buttons are always visible on meal cards and styled with contextual labels", async () => {
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf-8");
+  const mainCss = fs.readFileSync(new URL("../../css/main.css", import.meta.url), "utf-8");
+
+  // CSS ensures .meal-list is hidden when collapsed, but .meal-body remains visible with the action button
+  assert.ok(mainCss.includes(".meal-card.collapsed .meal-list {"));
+  assert.ok(mainCss.includes(".meal-card.collapsed .meal-body {"));
+  assert.ok(mainCss.includes(".meal-card .meal-body > [data-action=\"add-food\"] {"));
+
+  // index.html mealCard logic has contextual labels for empty and filled states
+  assert.ok(html.includes("mealActionFilled_"));
+  assert.ok(html.includes("mealActionEmpty_"));
+  assert.ok(html.includes("meal-add-food-btn"));
+});
+
+test("Scroll to top: companion button exists, is opposite mascot, and transitions smoothly", async () => {
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf-8");
+  const mainCss = fs.readFileSync(new URL("../../css/main.css", import.meta.url), "utf-8");
+  const ecobotJs = fs.readFileSync(new URL("../../js/ecobot.js", import.meta.url), "utf-8");
+
+  // HTML has the button
+  assert.ok(html.includes('id="scroll-to-top-btn"'));
+  assert.ok(html.includes('class="scroll-to-top-btn"'));
+  assert.ok(html.includes('window.updateScrollTopSide'));
+
+  // CSS specifies stacking and position above bottom bar, below modals (z-index: 30)
+  assert.ok(mainCss.includes(".scroll-to-top-btn {"));
+  assert.ok(mainCss.includes("z-index: 30;"));
+  assert.ok(mainCss.includes(".scroll-to-top-btn.on-right {"));
+
+  // ecobot.js synchronizes the button position on fling and finish
+  assert.ok(ecobotJs.includes("window.updateScrollTopSide(side)"));
+});

@@ -457,6 +457,7 @@ test.describe('Smoke: friends', () => {
     await expect(page.locator('#my-friend-code')).toHaveText('AAAA2222');
 
     const bob = await openAsUser(browser, backend, 'bob@example.test', 'Bob');
+    await bob.page.locator('#friend-invite-group summary').click();
     await bob.page.fill('#friend-code-input', 'aaaa2222');
     await bob.page.click('#friend-add');
     await expect(bob.page.locator('#notif-stack .toast-msg').last()).toHaveText(await bob.page.evaluate(() => toastT('friendAdded')));
@@ -479,6 +480,7 @@ test.describe('Smoke: friends', () => {
     const backend = createBackend();
     await startAlice(page, backend);
     await expect(page.locator('#my-friend-code')).toHaveText('AAAA2222');
+    await page.locator('#friend-invite-group summary').click();
 
     for (const code of ['ZZZZ9999', 'AAAA2222', 'short']) {
       await page.fill('#friend-code-input', code);
@@ -501,6 +503,7 @@ test.describe('Smoke: friends', () => {
     const backend = createBackend();
     backend.friendAttempts['user-alice'] = { startedAt: Date.now(), count: 10 };
     await startAlice(page, backend);
+    await page.locator('#friend-invite-group summary').click();
     await page.fill('#friend-code-input', 'BBBB3333');
     await page.click('#friend-add');
     await expect(page.locator('#notif-stack .toast-msg').last()).toContainText('Too many attempts. Try again later.');

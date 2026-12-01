@@ -39,7 +39,7 @@
         rel="stylesheet"
     /></noscript>
     <script src="./vendor/supabase-js-2.117.3.js"></script>
-    <link rel="stylesheet" href="./css/main.css?v=326" />
+    <link rel="stylesheet" href="./css/main.css?v=327" />
     <link rel="stylesheet" href="./css/responsive.css?v=325" />
     <style id="friends-collapsible-critical">
       .friends-collapsible summary,
@@ -2719,44 +2719,93 @@
                   Sign in to add friends.
                 </p>
                 <div id="friends-signed" class="hidden">
-                  <div class="field">
-                    <label data-i18n="myFriendCode">My friend code</label>
-                    <div class="friend-code-row">
-                      <code id="my-friend-code"></code
-                      ><button
-                        class="btn small secondary"
-                        id="copy-friend-code"
-                        data-i18n="copyCode"
-                      >
-                        Copy</button
-                      ><button
-                        class="btn small secondary"
-                        id="invite-friend"
-                        data-i18n="inviteFriend"
-                      >
-                        Invite a friend
-                      </button>
-                    </div>
-                  </div>
-                  <div class="field">
-                    <label for="friend-code-input" data-i18n="friendCodeLabel"
-                      >Friend code</label
+                  <details class="friends-group friends-collapsible" id="friend-invite-group">
+                    <summary
+                      class="friends-collapsible-summary"
+                      style="display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; padding: 6px 0; -webkit-tap-highlight-color: transparent;"
                     >
-                    <div class="friend-code-row">
-                      <input
-                        id="friend-code-input"
-                        maxlength="8"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                      /><button
-                        class="btn small"
-                        id="friend-add"
-                        data-i18n="addFriend"
+                      <h3
+                        data-i18n="friendInviteGroupTitle"
+                        style="margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); display: inline-flex; align-items: center; cursor: pointer;"
                       >
-                        Add
-                      </button>
+                        Invite &amp; add friends 💌
+                      </h3>
+                      <svg
+                        class="friends-collapsible-icon"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                        style="width: 16px; height: 16px; min-width: 16px; max-width: 16px; min-height: 16px; max-height: 16px; color: var(--muted); flex-shrink: 0; transition: transform 0.22s ease;"
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </summary>
+                    <div style="margin-top: 10px;">
+                      <div class="field">
+                        <label data-i18n="myFriendCode">My friend code</label>
+                        <div class="friend-code-row">
+                          <code id="my-friend-code"></code
+                          ><button
+                            class="btn small secondary"
+                            id="copy-friend-code"
+                            data-i18n="copyCode"
+                          >
+                            Copy</button
+                          ><button
+                            class="btn small secondary"
+                            id="invite-friend"
+                            data-i18n="inviteFriend"
+                          >
+                            Invite a friend
+                          </button>
+                        </div>
+                      </div>
+                      <div class="field">
+                        <label for="friend-code-input" data-i18n="friendCodeLabel"
+                          >Friend code</label
+                        >
+                        <div class="friend-code-row">
+                          <input
+                            id="friend-code-input"
+                            maxlength="8"
+                            autocomplete="off"
+                            autocapitalize="characters"
+                          /><button
+                            class="btn small"
+                            id="friend-add"
+                            data-i18n="addFriend"
+                          >
+                            Add
+                          </button>
+                        </div>
+                      </div>
+                      <div class="field" style="margin-top: 12px">
+                        <label data-i18n="shareAppTitle">Share the app</label>
+                        <p
+                          class="muted"
+                          style="font-size: 13px; margin: 0 0 8px"
+                          data-i18n="shareAppDesc"
+                        >
+                          Send the app link to friends. They can open it in any browser
+                          and install it on their phone.
+                        </p>
+                        <button
+                          class="btn small secondary"
+                          id="share-app"
+                          type="button"
+                          data-i18n="shareAppButton"
+                        >
+                          Share app
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  </details>
                   <div class="friends-group">
                     <h3 data-i18n="incomingRequests">Incoming requests</h3>
                     <div id="friend-requests"></div>
@@ -2825,25 +2874,7 @@
                   </details>
                 </div>
               </div>
-              <div class="friends-group">
-                <h3 data-i18n="shareAppTitle">Share the app</h3>
-                <p
-                  class="muted"
-                  style="font-size: 13px; margin-bottom: 12px"
-                  data-i18n="shareAppDesc"
-                >
-                  Send the app link to friends. They can open it in any browser
-                  and install it on their phone.
-                </p>
-                <button
-                  class="btn small secondary"
-                  id="share-app"
-                  type="button"
-                  data-i18n="shareAppButton"
-                >
-                  Share app
-                </button>
-              </div>
+
             </div>
             <div class="card">
               <h2
@@ -2971,6 +3002,29 @@
         ><span class="lbl" data-i18n="navSettings">Settings</span>
       </button>
     </nav>
+    <button
+      type="button"
+      id="scroll-to-top-btn"
+      class="scroll-to-top-btn"
+      data-i18n-aria-label="scrollToTop"
+      data-i18n-title="scrollToTop"
+      aria-label="Scroll to top"
+      title="Scroll to top"
+    >
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.3"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 19V5M5 12l7-7 7 7" />
+      </svg>
+    </button>
     <div class="bot-comic-dim" id="bot-comic-dim" aria-hidden="true"></div>
     <div
       class="bot-peeker bot-peeker-spine"
@@ -5553,8 +5607,34 @@
         askHistory = [],
         analysisToken = 0,
         onboardingTouched = false;
-      const APP_VERSION = "2026.11.12";
+      const APP_VERSION = "2026.12.1";
       const APP_RELEASES = [
+        {
+          version: "2026.12.1",
+          date: "2026-12-01",
+          description: {
+            en: "Unified friend settings, always-available meal actions, and a responsive scroll-to-top companion.",
+            uk: "Об'єднані налаштування друзів, завжди доступні дії для прийомів їжі та динамічна кнопка переміщення вгору.",
+          },
+          added: {
+            en: [
+              "Always visible meal action button on every meal card with contextual titles.",
+              "Scroll-to-top floating button on all pages placed above the bottom bar and dynamically positioned opposite the assistant.",
+            ],
+            uk: [
+              "Постійно видима кнопка дії для кожного прийому їжі з контекстними назвами.",
+              "Плаваючий перехід угору на всіх сторінках, розташований над нижньою панеллю та навпроти помічника з плавною анімацією.",
+            ],
+          },
+          improved: {
+            en: [
+              "Combined friend code, invite, share app, and code input into a single collapsed group by default in Friends settings.",
+            ],
+            uk: [
+              "Об'єднано код друга, запрошення, поширення застосунку та введення коду в єдиний блок, згорнутий за замовчуванням у налаштуваннях друзів.",
+            ],
+          },
+        },
         {
           version: "2026.10.0",
           date: "2026-10-29",
@@ -10223,8 +10303,24 @@
             ? mealOpen.get(key)
             : scope === "home"
               ? meal === lastHomeMeal
-              : date === iso();
-        return `<div class="meal-card${open ? "" : " collapsed"}${active ? "" : " excluded"}" data-meal-key="${esc(key)}"><div class="meal-top${mealActivityVisible(date) ? " has-meal-activity" : ""}">${mealActivityVisible(date) ? `<button type="button" class="meal-activity ${active ? "active" : "inactive"}" data-meal-activity="${esc(activityKey)}" aria-pressed="${active}" title="${t(active ? "mealActivityActive" : "mealActivityInactive")}" aria-label="${t("mealActivityToggle")}: ${label}, ${t(active ? "mealActivityActive" : "mealActivityInactive")}"><svg class="meal-activity-icon" data-eye="${active ? "open" : "closed"}" viewBox="0 0 24 24" aria-hidden="true">${active ? '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><path d="m3 3 18 18"/>'}</svg></button>` : ""}<button type="button" class="meal-head${mealActivityVisible(date) ? " has-meal-eye" : ""}${snackEvent ? " has-snack" : ""}" data-toggle-meal="${esc(key)}" aria-expanded="${open}" title="${t("toggleMeal")}"><span class="meal-title">${label}</span><span class="meal-details"><span class="meal-kcal ${b ? (total.kcal > 0 ? nutrientState(total.kcal, b.target.kcal * share) : "none") : ""}">${kcalHtml}</span><span class="meal-macros">${macro("protein", t("proteinShort"))} · ${macro("fat", t("fatShort"))} · ${macro("carbs", t("carbsShort"))} ${t("g")}</span><span class="muted" style="font-size:12px">${items.length} ${t("itemsCount")}${b ? " · " + t("mealNormNote").replace("{pct}", Math.round(share * 100)) : ""}</span></span></button><div class="meal-actions"><button type="button" class="btn small secondary meal-analyze" data-analyze="${meal}" data-date="${esc(date)}" title="${t("analyzeBtn")}: ${t(meal)}" aria-label="${t("analyzeBtn")}: ${t(meal)}">${t("analyzeBtn")}</button>${snackEvent ? `<span class="snack-moves"><button type="button" class="snack-move" data-snack-move="-1" data-snack-id="${esc(snackEvent.id)}" data-date="${esc(date)}" aria-label="${t("moveSnackUp")}" title="${t("moveSnackUp")}" ${mealTimeline(date).findIndex((x) => x.type === "snack" && x.event.id === snackEvent.id) <= 0 ? "disabled" : ""}>↑</button><button type="button" class="snack-move" data-snack-move="1" data-snack-id="${esc(snackEvent.id)}" data-date="${esc(date)}" aria-label="${t("moveSnackDown")}" title="${t("moveSnackDown")}" ${mealTimeline(date).findIndex((x) => x.type === "snack" && x.event.id === snackEvent.id) >= mealTimeline(date).length - 1 ? "disabled" : ""}>↓</button></span>` : ""}</div></div><div class="meal-body"><div class="meal-list">${items.map(foodRow).join("") || `<div class="empty">${t("noEntries")}</div>`}</div><button class="btn small secondary" data-action="add-food" data-meal="${meal}" ${snackEvent ? `data-snack-id="${esc(snackEvent.id)}"` : ""} data-date="${esc(date)}">${t("addEntry")}</button></div></div>`;
+              : date === iso(),
+          hasItems = items.length > 0,
+          addLabel = "";
+        if (meal === "snack" && snackNumber) {
+          addLabel = hasItems
+            ? lang() === "uk"
+              ? `Додати продукт до перекусу ${snackNumber}`
+              : `Add food to snack ${snackNumber}`
+            : lang() === "uk"
+              ? `Перекусити ${snackNumber} 🍎`
+              : `Have snack ${snackNumber} 🍎`;
+        } else {
+          let actionKey = hasItems
+            ? `mealActionFilled_${meal}`
+            : `mealActionEmpty_${meal}`;
+          addLabel = hasT(actionKey) ? t(actionKey) : t("addEntry");
+        }
+        return `<div class="meal-card${open ? "" : " collapsed"}${active ? "" : " excluded"}" data-meal-key="${esc(key)}"><div class="meal-top${mealActivityVisible(date) ? " has-meal-activity" : ""}">${mealActivityVisible(date) ? `<button type="button" class="meal-activity ${active ? "active" : "inactive"}" data-meal-activity="${esc(activityKey)}" aria-pressed="${active}" title="${t(active ? "mealActivityActive" : "mealActivityInactive")}" aria-label="${t("mealActivityToggle")}: ${label}, ${t(active ? "mealActivityActive" : "mealActivityInactive")}"><svg class="meal-activity-icon" data-eye="${active ? "open" : "closed"}" viewBox="0 0 24 24" aria-hidden="true">${active ? '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>' : '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><path d="m3 3 18 18"/>'}</svg></button>` : ""}<button type="button" class="meal-head${mealActivityVisible(date) ? " has-meal-eye" : ""}${snackEvent ? " has-snack" : ""}" data-toggle-meal="${esc(key)}" aria-expanded="${open}" title="${t("toggleMeal")}"><span class="meal-title">${label}</span><span class="meal-details"><span class="meal-kcal ${b ? (total.kcal > 0 ? nutrientState(total.kcal, b.target.kcal * share) : "none") : ""}">${kcalHtml}</span><span class="meal-macros">${macro("protein", t("proteinShort"))} · ${macro("fat", t("fatShort"))} · ${macro("carbs", t("carbsShort"))} ${t("g")}</span><span class="muted" style="font-size:12px">${items.length} ${t("itemsCount")}${b ? " · " + t("mealNormNote").replace("{pct}", Math.round(share * 100)) : ""}</span></span></button><div class="meal-actions"><button type="button" class="btn small secondary meal-analyze" data-analyze="${meal}" data-date="${esc(date)}" title="${t("analyzeBtn")}: ${t(meal)}" aria-label="${t("analyzeBtn")}: ${t(meal)}">${t("analyzeBtn")}</button>${snackEvent ? `<span class="snack-moves"><button type="button" class="snack-move" data-snack-move="-1" data-snack-id="${esc(snackEvent.id)}" data-date="${esc(date)}" aria-label="${t("moveSnackUp")}" title="${t("moveSnackUp")}" ${mealTimeline(date).findIndex((x) => x.type === "snack" && x.event.id === snackEvent.id) <= 0 ? "disabled" : ""}>↑</button><button type="button" class="snack-move" data-snack-move="1" data-snack-id="${esc(snackEvent.id)}" data-date="${esc(date)}" aria-label="${t("moveSnackDown")}" title="${t("moveSnackDown")}" ${mealTimeline(date).findIndex((x) => x.type === "snack" && x.event.id === snackEvent.id) >= mealTimeline(date).length - 1 ? "disabled" : ""}>↓</button></span>` : ""}</div></div><div class="meal-body"><div class="meal-list">${items.map(foodRow).join("") || `<div class="empty">${t("noEntries")}</div>`}</div><button class="btn small secondary meal-add-food-btn" data-action="add-food" data-meal="${meal}" ${snackEvent ? `data-snack-id="${esc(snackEvent.id)}"` : ""} data-date="${esc(date)}">${addLabel}</button></div></div>`;
       }
       function balanceDelta(used, target) {
         let raw = (+target || 0) - (+used || 0),
@@ -11040,6 +11136,7 @@
         $$("[data-view]").forEach((e) =>
           e.classList.toggle("active", e.dataset.view === n),
         );
+        window.updateScrollTopSide?.();
         requestAnimationFrame(() => {
           syncFloatingWeight();
           syncFloatingNutrition();
@@ -19030,6 +19127,21 @@
         hideBotComic(true);
         return true;
       }
+      window.updateScrollTopSide = function (botSide) {
+        let btn = document.getElementById("scroll-to-top-btn");
+        if (!btn) return;
+        let curSide = botSide || state?.prefs?.botSide || "right";
+        btn.classList.toggle("on-right", curSide === "left");
+      };
+      let sTopBtn = document.getElementById("scroll-to-top-btn");
+      if (sTopBtn) {
+        sTopBtn.addEventListener("click", () => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          document.documentElement.scrollTo({ top: 0, behavior: "smooth" });
+          document.body.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      }
+
       function applyBotPreferences() {
         let mode = state.prefs.botMode === "button" ? "button" : "mascot",
           size = Math.max(
@@ -19081,6 +19193,7 @@
           }
         }
         configureBotAnimations(frequency);
+        window.updateScrollTopSide?.(side);
       }
       function applyBotPreferencesFromInputs() {
         let mode =
@@ -19137,6 +19250,7 @@
           }
         }
         configureBotAnimations(frequency);
+        window.updateScrollTopSide?.(side);
       }
       function applyBotSave(silent) {
         state.prefs.botLowerOffset = Math.max(
