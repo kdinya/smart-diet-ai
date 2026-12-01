@@ -26,29 +26,31 @@ test.describe('Smoke: app version', () => {
       latest: APP_RELEASES[APP_RELEASES.length - 1],
     }));
     expect(release.newestFirst[0]).toBe(release.version);
-    expect(release.latest.description.en).toBe("Unified friend settings, always-available meal actions, and a responsive scroll-to-top companion.");
-    expect(release.latest.description.uk).toBe("Об'єднані налаштування друзів, завжди доступні дії для прийомів їжі та динамічна кнопка переміщення вгору.");
-    expect(release.latest.added.en.some((item) => item.includes('Always visible meal action button'))).toBe(true);
-    expect(release.latest.added.uk.some((item) => item.includes('Постійно видима кнопка дії'))).toBe(true);
-    const v12 = await page.evaluate(() => APP_RELEASES.find((item) => item.version === '2026.11.12'));
-    expect(v12.description.en).toBe('Modularized localization dictionaries for improved loading and streamlined updates.');
-    expect(v12.description.uk).toBe('Модуляризація словників локалізації для швидшого завантаження та зручніших оновлень.');
-    expect(v12.added.en.some((item) => item.includes('translation dictionaries'))).toBe(true);
-    expect(v12.added.uk.some((item) => item.includes('словники перекладів'))).toBe(true);
-    const v11 = await page.evaluate(() => APP_RELEASES.find((item) => item.version === '2026.11.11'));
-    expect(v11.added.en.some((item) => item.includes('last sign-in date and time'))).toBe(true);
-    expect(v11.added.uk.some((item) => item.includes('дату й час останнього входу'))).toBe(true);
-    const currentRelease = await page.evaluate(() => APP_RELEASES.find((item) => item.version === '2026.11.12'));
-    expect(currentRelease.added.en.some((item) => item.includes('last opened the app'))).toBe(false);
-    expect(currentRelease.added.uk.some((item) => item.includes('востаннє відкривав застосунок'))).toBe(false);
-    expect(v11.fixed.en.some((item) => item.includes('Add-ons of shared catalog products'))).toBe(true);
-    expect(v11.fixed.uk.some((item) => item.includes('Додатки продуктів зі спільного каталогу'))).toBe(true);
-    expect(v11.improved.en.some((item) => item.includes('A clearer catalog design, easier product controls on mobile, and a visible mark for items already saved.'))).toBe(true);
-    expect(v11.improved.uk.some((item) => item.includes('Виразніше оформлення каталогу, зручніше керування продуктами на телефоні та помітне позначення вже збережених продуктів.'))).toBe(true);
-    expect(v11.improved.en.some((item) => item.includes('Search now scrolls consistently in My products and the shared catalog'))).toBe(true);
-    expect(v11.improved.uk.some((item) => item.includes('Прокручування пошуку узгоджене'))).toBe(true);
-    expect(v11.improved.en.some((item) => item.includes('Improved tablet page layouts and password visibility controls.'))).toBe(true);
-    expect(v11.improved.uk.some((item) => item.includes('Покращено розкладку сторінок на планшеті та керування видимістю пароля.'))).toBe(true);
+    expect(release.latest.description.en).toBe('Scroll-to-top button, tidier Friends settings, and quicker meal actions.');
+    expect(release.latest.description.uk).toBe('Кнопка переходу вгору, впорядковані налаштування друзів і швидші дії з прийомами їжі.');
+    const notes = await page.evaluate(() => APP_RELEASES.map((item) => ({
+      version: item.version,
+      description: item.description,
+      categories: ['added', 'fixed', 'improved'].map((key) => ({ key, en: (item[key] && item[key].en) || [], uk: (item[key] && item[key].uk) || [] })),
+    })));
+    const seen = { en: new Set(), uk: new Set() };
+    for (const item of notes) {
+      expect(item.description.en.trim().length, item.version).toBeGreaterThan(0);
+      expect(item.description.uk.trim().length, item.version).toBeGreaterThan(0);
+      for (const category of item.categories) {
+        expect(category.uk.length, `${item.version} ${category.key}`).toBe(category.en.length);
+        for (const lang of ['en', 'uk']) {
+          for (const note of category[lang]) {
+            const generic = /minor (interface details|issues|interface issues)|дрібні (деталі інтерфейсу|помилки)/i.test(note);
+            if (!generic) {
+              expect(seen[lang].has(note), `${item.version}: ${note}`).toBe(false);
+              seen[lang].add(note);
+            }
+            expect(note, `${item.version}: ${note}`).not.toMatch(/service worker|smoke|кеш service/i);
+          }
+        }
+      }
+    }
     const entryFor = (version) => page.locator('#release-history-list > details').filter({ has: page.locator('summary', { hasText: version }) });
 
     await openView(page, 'settings');
