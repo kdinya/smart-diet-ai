@@ -6381,8 +6381,14 @@
             ],
           },
           improved: {
-            en: ["Improved minor interface details"],
-            uk: ["Покращено дрібні деталі інтерфейсу."],
+            en: [
+              "The shared-products inbox remains open while saving foods, showing remaining items and a completion notice when all products are saved.",
+              "Improved minor interface details",
+            ],
+            uk: [
+              "Вікно вхідних продуктів від друзів залишається відкритим під час додавання, показуючи залишок страв і сповіщення про збереження всіх продуктів.",
+              "Покращено дрібні деталі інтерфейсу.",
+            ],
           },
         },
       ];
@@ -14026,6 +14032,7 @@
       let friendRows = [],
         friendNames = new Map(),
         inboxRows = [],
+        inboxSessionAccepted = 0,
         sentShareRows = [],
         shareProductId = null,
         friendSchemaMissing = false,
@@ -14594,6 +14601,10 @@
           "{n}",
           String(inboxRows.length),
         );
+        let emptyHtml =
+          inboxSessionAccepted > 0
+            ? `<div class="inbox-all-saved"><div class="inbox-all-saved-icon">🥑✨</div><strong class="inbox-all-saved-title">${esc(t("inboxAllSavedTitle"))}</strong><p class="inbox-all-saved-desc">${esc(t("inboxAllSavedDesc"))}</p></div>`
+            : `<p class="muted">${esc(t("noInboxItems"))}</p>`;
         $("#inbox-body").innerHTML =
           inboxRows
             .map((x) => {
@@ -14605,7 +14616,7 @@
                   : "";
               return `<article class="inbox-item" data-share-id="${esc(x.id)}"><strong>${profileLabel(x.from_user)}</strong><div>${esc(name)}${compositeProductBadge({ components })}</div><div class="muted">${fmtN(nums("grams"))} ${t("g")} · ${fmtN(nums("kcal"))} ${t("kcal")} · ${t("proteinShort")} ${fmtN(nums("protein"))} · ${t("fatShort")} ${fmtN(nums("fat"))} · ${t("carbsShort")} ${fmtN(nums("carbs"))} ${t("g")}</div>${componentsHtml}${typeof x.note === "string" && x.note.trim() ? `<div class="muted" style="font-size:12px;margin-top:4px;font-style:italic"><strong>${t("productNote")}:</strong> ${esc(x.note.trim())}</div>` : ""}<div class="inbox-actions"><button class="btn small" data-share-accept="${esc(x.id)}">${t("addToMine")}</button><button class="btn small ghost" data-share-decline="${esc(x.id)}">${t("decline")}</button></div></article>`;
             })
-            .join("") || `<p class="muted">${esc(t("noInboxItems"))}</p>`;
+            .join("") || emptyHtml;
         renderSentShares();
       }
       function renderNavBadges() {
@@ -14698,10 +14709,13 @@
           toast(toastT("friendsSignIn"));
           return;
         }
+        inboxSessionAccepted = 0;
+        renderInbox();
         $("#inbox-modal").classList.add("open");
         updateScrollLock();
       }
       function closeInbox() {
+        inboxSessionAccepted = 0;
         $("#inbox-modal").classList.remove("open");
         updateScrollLock();
       }
@@ -14953,13 +14967,9 @@
           }
           addActivity("share_accepted", item.name, "");
           save();
+          inboxSessionAccepted++;
+          toast(toastT("shareProductAccepted").replace("{name}", item.name));
           await refreshInbox();
-          closeInbox();
-          $("#share-success-message").textContent = t(
-            "shareProductAccepted",
-          ).replace("{name}", item.name);
-          $("#share-success-modal").classList.add("open");
-          updateScrollLock();
         } catch (e) {
           friendError(e);
         }

@@ -3621,6 +3621,28 @@ summary.friends-collapsible-summary::marker {
   gap: 8px;
   margin-top: 10px;
 }
+.inbox-all-saved {
+  text-align: center;
+  padding: 24px 12px;
+}
+.inbox-all-saved-icon {
+  font-size: 36px;
+  line-height: 1;
+  margin-bottom: 12px;
+}
+.inbox-all-saved-title {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.inbox-all-saved-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-dim, #617168);
+}
 .friend-code-row button {
   flex-shrink: 0;
 }

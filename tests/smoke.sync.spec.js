@@ -559,12 +559,10 @@ test.describe('Smoke: product sharing', () => {
     await expect(bob.page.locator('#inbox-body')).toContainText('Alice');
     await expect(bob.page.locator('#inbox-body')).toContainText('Oats');
     await bob.page.click('[data-share-accept]');
-    await expect(bob.page.locator('#share-success-modal')).toHaveClass(/open/);
-    await expect(bob.page.locator('#share-success-title')).toHaveText('Product added');
-    await expect(bob.page.locator('#share-success-message')).toContainText('Added shared product “Oats” to My products.');
-    await expect(bob.page.locator('#share-success-ok')).toHaveText('OK');
-    await bob.page.click('#share-success-ok');
-    await expect(bob.page.locator('#share-success-modal')).not.toHaveClass(/open/);
+    await expect(bob.page.locator('#inbox-modal')).toHaveClass(/open/);
+    await expect(bob.page.locator('#inbox-body')).toContainText('All goodies saved!');
+    await bob.page.click('#inbox-modal [data-close-inbox]');
+    await expect(bob.page.locator('#inbox-modal')).not.toHaveClass(/open/);
     await expect.poll(async () => (await readStore(bob.page)).products.map((item) => item.name)).toEqual(['Oats']);
     expect(backend.tables.product_shares).toHaveLength(0);
     await bob.context.close();
