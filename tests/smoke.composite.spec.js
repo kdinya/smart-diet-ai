@@ -632,24 +632,64 @@ test.describe('Smoke: dish ingredient gram fields', () => {
     expect(fit).toEqual({ outside: 0, pageOverflow: false });
   });
 
-  test('ingredient gram fields stay inside their cards in the add dialog at 360px', async ({ page }) => {
+  test('ingredient chevrons and controls stay strictly inside modal and cards in add meal dialog at 360px', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [bowl], foods: [], weights: [] });
     await page.setViewportSize({ width: 360, height: 740 });
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Oatmeal bowl')));
+    
+    // Check initial collapsed chevrons are fully inside the modal and cards
+    const initialFit = await page.evaluate(() => {
+      const modalEl = document.querySelector('#pick-modal .modal');
+      const modalBox = modalEl.getBoundingClientRect();
+      const chevrons = [...document.querySelectorAll('#pick-components-list .companion-toggle')];
+      const outside = chevrons.filter((toggle) => {
+        const cardBox = toggle.closest('[data-component-item]').getBoundingClientRect();
+        const box = toggle.getBoundingClientRect();
+        return box.left < cardBox.left || box.right > cardBox.right || box.right > modalBox.right;
+      }).length;
+      return {
+        outside,
+        modalInsideViewport: modalBox.left >= 0 && modalBox.right <= window.innerWidth,
+        modalContentOverflow: modalEl.scrollWidth > modalEl.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    expect(initialFit).toEqual({ outside: 0, modalInsideViewport: true, modalContentOverflow: false, pageOverflow: false });
+
     for (const id of ['c-oats', 'c-milk']) {
       await page.locator(`#pick-components-list [data-component-item="${id}"] [data-companion-toggle]`).click();
     }
     await expect(page.locator('#pick-components-list [data-component-grams]')).toHaveCount(2);
-    const fit = await page.evaluate(() => {
+    const expandedFit = await page.evaluate(() => {
+      const modalEl = document.querySelector('#pick-modal .modal');
+      const modalBox = modalEl.getBoundingClientRect();
       const inputs = [...document.querySelectorAll('#pick-components-list [data-component-grams]')];
-      const outside = inputs.filter((input) => {
+      const chevrons = [...document.querySelectorAll('#pick-components-list .companion-toggle')];
+      const outsideInputs = inputs.filter((input) => {
         const card = input.closest('[data-component-item]').getBoundingClientRect();
         const box = input.getBoundingClientRect();
         return box.left < card.left || box.right > card.right;
       }).length;
-      return { outside, pageOverflow: document.documentElement.scrollWidth > window.innerWidth };
+      const outsideChevrons = chevrons.filter((toggle) => {
+        const cardBox = toggle.closest('[data-component-item]').getBoundingClientRect();
+        const box = toggle.getBoundingClientRect();
+        return box.left < cardBox.left || box.right > cardBox.right || box.right > modalBox.right;
+      }).length;
+      return {
+        outsideInputs,
+        outsideChevrons,
+        modalInsideViewport: modalBox.left >= 0 && modalBox.right <= window.innerWidth,
+        modalContentOverflow: modalEl.scrollWidth > modalEl.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      };
     });
-    expect(fit).toEqual({ outside: 0, pageOverflow: false });
+    expect(expandedFit).toEqual({
+      outsideInputs: 0,
+      outsideChevrons: 0,
+      modalInsideViewport: true,
+      modalContentOverflow: false,
+      pageOverflow: false,
+    });
   });
 });
 
@@ -725,6 +765,8 @@ test.describe('Smoke: composite dish editor ingredients', () => {
     await expect(remove).toBeVisible();
     const [chevronBox, removeBox] = await Promise.all([chevron.boundingBox(), remove.boundingBox()]);
     expect(removeBox.y).toBeGreaterThanOrEqual(chevronBox.y + chevronBox.height);
+    // Directly under the chevron horizontally (right edges aligned within 4px)
+    expect(Math.abs((removeBox.x + removeBox.width) - (chevronBox.x + chevronBox.width))).toBeLessThanOrEqual(4);
     await expect(page.locator('#composite-summary .companion-summary')).toHaveCount(1);
     await remove.click();
     await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
