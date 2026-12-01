@@ -90,3 +90,29 @@ test('dialogs do not have duplicate close buttons at the bottom and allow whole 
   assert.doesNotMatch(html, /id="achievements-list"[^>]*overflow-y:\s*auto/i, 'achievements-list must not have inner overflow-y: auto');
   assert.doesNotMatch(html, /id="composite-ingredients-list"[^>]*overflow-y:\s*auto/i, 'composite-ingredients-list must not have inner overflow-y: auto');
 });
+
+test('shared products inbox stays open after accepting products and shows completion message', () => {
+  // Ensure resolveShareOnce does not close inbox on acceptance
+  const resolveShareMatch = html.match(/async\s+function\s+resolveShareOnce[\s\S]*?(?=const\s+FRIEND_INVITE_PARAM)/)?.[0] || '';
+  assert.ok(resolveShareMatch.length > 0, 'resolveShareOnce block found');
+  assert.equal(resolveShareMatch.includes('closeInbox()'), false,
+    'resolveShareOnce must not automatically call closeInbox() on product acceptance');
+
+  // Ensure inboxSessionAccepted is tracked and incremented
+  assert.match(html, /inboxSessionAccepted\+\+/,
+    'resolveShareOnce must increment inboxSessionAccepted');
+
+  // Ensure renderInbox checks inboxSessionAccepted and displays completion message
+  assert.match(html, /inboxSessionAccepted\s*>\s*0[\s\S]*?inboxAllSavedTitle/,
+    'renderInbox must show inboxAllSavedTitle when inboxSessionAccepted > 0 and inbox is empty');
+
+  // Ensure openInbox and closeInbox reset the counter
+  assert.match(html, /function\s+openInbox\(\)[\s\S]*?inboxSessionAccepted\s*=\s*0/,
+    'openInbox must reset inboxSessionAccepted');
+  assert.match(html, /function\s+closeInbox\(\)[\s\S]*?inboxSessionAccepted\s*=\s*0/,
+    'closeInbox must reset inboxSessionAccepted');
+
+  // Ensure CSS defines .inbox-all-saved styling
+  assert.match(css, /\.inbox-all-saved\s*\{[^}]*text-align:\s*center;/i,
+    'css must define .inbox-all-saved layout');
+});
