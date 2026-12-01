@@ -615,3 +615,51 @@ test('home meals action buttons are placed in meals card between analyze day and
   await addFoodBtn.click();
   await expect(page.locator('#modal')).toHaveClass(/open/);
 });
+
+test("nutrition info buttons on Home and Diary open informative dialog and fit 360px viewport", async ({ page }) => {
+  await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [] });
+
+  // Home view nutrition info buttons
+  for (const k of ["kcal", "protein", "fat", "carbs"]) {
+    const btn = page.locator(`#view-home .metric[data-nutrition-key="${k}"] button[data-nutrition-info="${k}"]`);
+    await expect(btn).toBeVisible();
+  }
+
+  // Click kcal info on Home
+  await page.locator('#view-home button[data-nutrition-info="kcal"]').click();
+  const infoModal = page.locator("#info-modal");
+  await expect(infoModal).toHaveClass(/open/);
+  await expect(page.locator("#info-title")).not.toBeEmpty();
+  await expect(page.locator("#info-body")).toContainText("kcal");
+
+  // Close modal
+  await infoModal.locator(".modal-close").click();
+  await expect(infoModal).not.toHaveClass(/open/);
+
+  // Switch to diary view
+  await openView(page, "diary");
+  for (const k of ["kcal", "protein", "fat", "carbs"]) {
+    const btn = page.locator(`#diary-summary .metric[data-nutrition-key="${k}"] button[data-nutrition-info="${k}"]`);
+    await expect(btn).toBeVisible();
+  }
+
+  // Click protein info in Diary
+  await page.locator('#diary-summary button[data-nutrition-info="protein"]').click();
+  await expect(infoModal).toHaveClass(/open/);
+  await expect(page.locator("#info-title")).not.toBeEmpty();
+  await expect(page.locator("#info-body")).toContainText("g");
+  await infoModal.locator(".modal-close").click();
+  await expect(infoModal).not.toHaveClass(/open/);
+
+  // 360px viewport layout test
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openView(page, "home");
+  for (const k of ["kcal", "protein", "fat", "carbs"]) {
+    const metric = page.locator(`#view-home .metric[data-nutrition-key="${k}"]`);
+    const btn = metric.locator(`button[data-nutrition-info="${k}"]`);
+    await expect(btn).toBeVisible();
+    const metricBox = await metric.boundingBox();
+    const btnBox = await btn.boundingBox();
+    expect(btnBox.x + btnBox.width).toBeLessThanOrEqual(metricBox.x + metricBox.width + 1);
+  }
+});

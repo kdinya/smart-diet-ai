@@ -4621,6 +4621,7 @@ button.modal-close {
 }
 .metric > small {
   padding-left: 30px;
+  padding-right: 28px;
 }
 .tile-icon {
   position: absolute;

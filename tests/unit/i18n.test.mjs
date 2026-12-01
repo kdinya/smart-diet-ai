@@ -65,5 +65,19 @@ test('i18n dictionary structure and parity', () => {
     'faqItems length mismatch'
   );
 
+  
+  // Ensure nutrition info keys exist in both languages
+  const nutritionKeys = [
+    "nutritionKcalTitle", "nutritionKcalDesc",
+    "nutritionProteinTitle", "nutritionProteinDesc",
+    "nutritionFatTitle", "nutritionFatDesc",
+    "nutritionCarbsTitle", "nutritionCarbsDesc",
+    "inboxAllSavedTitle", "inboxAllSavedDesc"
+  ];
+  for (const k of nutritionKeys) {
+    assert.ok(I.en[k] && I.en[k].length > 0, `I.en[${k}] missing or empty`);
+    assert.ok(I.uk[k] && I.uk[k].length > 0, `I.uk[${k}] missing or empty`);
+  }
+
   console.log(`✓ i18n verified successfully: ${enKeys.length} keys in perfect bilingual parity.`);
 });

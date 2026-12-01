@@ -116,3 +116,42 @@ test('shared products inbox stays open after accepting products and shows comple
   assert.match(css, /\.inbox-all-saved\s*\{[^}]*text-align:\s*center;/i,
     'css must define .inbox-all-saved layout');
 });
+
+test("nutrition info buttons exist on Home and Diary and wire to openNutritionInfo", () => {
+  // Check Home page cards for kcal, protein, fat, carbs
+  for (const k of ["kcal", "protein", "fat", "carbs"]) {
+    assert.match(
+      html,
+      new RegExp(`data-nutrition-key="${k}"[\\s\\S]*?data-nutrition-info="${k}"`),
+      `Home card for ${k} must have info button`
+    );
+  }
+
+  // Check diarySummary creates data-nutrition-info button
+  assert.match(
+    html,
+    /diarySummary[\s\S]*?data-nutrition-info="\${k}"/,
+    "diarySummary must include data-nutrition-info button for diary cards"
+  );
+
+  // Check openNutritionInfo function exists and maps keys
+  assert.match(
+    html,
+    /function\s+openNutritionInfo\(k\)[\s\S]*?nutritionKcalTitle[\s\S]*?nutritionProteinTitle[\s\S]*?nutritionFatTitle[\s\S]*?nutritionCarbsTitle/,
+    "openNutritionInfo must map nutrient keys to titles and descriptions"
+  );
+
+  // Check click delegation on diary and home
+  assert.match(
+    html,
+    /openNutritionInfo\(nb\.dataset\.nutritionInfo\)/,
+    "click handlers must invoke openNutritionInfo"
+  );
+
+  // Check CSS spacing for small label
+  assert.match(
+    css,
+    /\.metric\s*>\s*small\s*\{[^}]*padding-right:\s*28px;/,
+    "css must give .metric > small right padding so label never overlaps info button"
+  );
+});

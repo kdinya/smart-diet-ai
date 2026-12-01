@@ -793,6 +793,15 @@
                 </div>
                 <div class="stats">
                   <div class="metric" data-nutrition-key="kcal">
+                    <button
+                      type="button"
+                      class="metric-info-btn"
+                      data-nutrition-info="kcal"
+                      aria-label="Calories: Detailed information"
+                      title="Detailed information"
+                    >
+                      i
+                    </button>
                     <svg
                       class="tile-icon tile-kcal"
                       viewBox="0 0 24 24"
@@ -819,6 +828,15 @@
                     <div class="bar"><i id="bar-kcal"></i></div>
                   </div>
                   <div class="metric" data-nutrition-key="protein">
+                    <button
+                      type="button"
+                      class="metric-info-btn"
+                      data-nutrition-info="protein"
+                      aria-label="Protein: Detailed information"
+                      title="Detailed information"
+                    >
+                      i
+                    </button>
                     <svg
                       class="tile-icon tile-protein"
                       viewBox="0 0 24 24"
@@ -846,6 +864,15 @@
                     <div class="bar"><i id="bar-protein"></i></div>
                   </div>
                   <div class="metric" data-nutrition-key="fat">
+                    <button
+                      type="button"
+                      class="metric-info-btn"
+                      data-nutrition-info="fat"
+                      aria-label="Fat: Detailed information"
+                      title="Detailed information"
+                    >
+                      i
+                    </button>
                     <svg
                       class="tile-icon tile-fat"
                       viewBox="0 0 24 24"
@@ -871,6 +898,15 @@
                     <div class="bar"><i id="bar-fat"></i></div>
                   </div>
                   <div class="metric" data-nutrition-key="carbs">
+                    <button
+                      type="button"
+                      class="metric-info-btn"
+                      data-nutrition-info="carbs"
+                      aria-label="Carbs: Detailed information"
+                      title="Detailed information"
+                    >
+                      i
+                    </button>
                     <svg
                       class="tile-icon tile-carbs"
                       viewBox="0 0 24 24"
@@ -6356,16 +6392,19 @@
           },
           added: {
             en: [
+              "Informative explainer popups for calories, protein, fat, and carbohydrates on Home and Diary.",
               "Extracted translation dictionaries into dedicated modular script.",
               "Updated offline cache shell for instant loading.",
             ],
             uk: [
+              "Довідкові вікна з детальним поясненням калорій, білків, жирів і вуглеводів на головній сторінці та в щоденнику.",
               "Винесено словники перекладів в окремий модульний скрипт.",
               "Оновлено кеш офлайн-оболонки для миттєвого завантаження.",
             ],
           },
           fixed: {
             en: [
+              "Completion message and localization when saving all shared foods in the friend inbox.",
               "Sending messages in the dietitian chat sends immediately on the first tap without being interrupted by virtual keyboard dismissal.",
               "Add-ons of a product are counted exactly as entered and no longer change with the number of portions of the main product when adding or editing a meal.",
               "Older entries of a product with add-ons logged for several portions open again with add-on editing.",
@@ -6373,6 +6412,7 @@
               "A new weigh-in again offers to switch to the recalculated daily plan instead of changing weight-loss goals automatically.",
             ],
             uk: [
+              "Локалізація та відображення повідомлення про успішне збереження всіх продуктів у вхідних від друзів.",
               "Повідомлення в діалозі дієтолога відправляються відразу після першого натискання без скасування відправки через закриття віртуальної клавіатури.",
               "Додаткові продукти рахуються рівно в тій кількості, яку вказано, і більше не залежать від кількості порцій основного продукту під час додавання та редагування прийому їжі.",
               "Старі записи продукту з додатками на кілька порцій знову відкриваються з редагуванням додатків.",
@@ -6542,7 +6582,14 @@
         !state.prefs.recommendation
       )
         state.prefs.carbs = 242;
-      if (!state.prefs.lang) state.prefs.lang = "en";
+      if (!state.prefs.lang) {
+        state.prefs.lang =
+          typeof navigator !== "undefined" &&
+          navigator.language &&
+          navigator.language.toLowerCase().startsWith("uk")
+            ? "uk"
+            : "en";
+      }
       if (state.prefs.age && !state.prefs.birthDate) {
         state.prefs.birthDate = birthFromAge(+state.prefs.age);
         writeLocal(storeKey, serializeState());
@@ -7328,6 +7375,13 @@
         $$(".settings-info-btn").forEach((button) => {
           button.setAttribute("aria-label", t("settingsHelpOpen"));
           button.setAttribute("title", t("settingsHelpOpen"));
+        });
+        $$("[data-nutrition-info]").forEach((button) => {
+          let k = button.dataset.nutritionInfo,
+            labels = { kcal: "calories", protein: "protein", fat: "fat", carbs: "carbs" },
+            name = t(labels[k] || k);
+          button.setAttribute("aria-label", `${name}: ${t("metricInfoTitle")}`);
+          button.setAttribute("title", t("metricInfoTitle"));
         });
         $("#app-version").textContent = APP_VERSION;
         $$("[data-i18n]").forEach((e) => {
@@ -10206,7 +10260,7 @@
               need = Math.round(b.target[k]),
               delta = balanceDelta(b.used[k], b.target[k]),
               st = nutrientState(b.used[k], b.target[k]);
-            return `<div class="metric day-total ${st}" data-nutrition-key="${k}">${TILE_ICON[k]}<small>${label}</small><strong>${used}</strong><span class="sep">/</span><strong>${need}</strong><span>${unit}</span><div class="left-line${delta.over ? " over" : ""}"><span>${t(delta.over ? "overWord" : "leftWord")}</span> <b>${delta.amount}</b> <span>${unit}</span><span class="verdict">, ${verdictText(b.used[k], b.target[k])}</span></div></div>`;
+            return `<div class="metric day-total ${st}" data-nutrition-key="${k}">${TILE_ICON[k]}<small>${label}</small><button type="button" class="metric-info-btn" data-nutrition-info="${k}" aria-label="${label}: ${t("metricInfoTitle")}" title="${t("metricInfoTitle")}">i</button><strong>${used}</strong><span class="sep">/</span><strong>${need}</strong><span>${unit}</span><div class="left-line${delta.over ? " over" : ""}"><span>${t(delta.over ? "overWord" : "leftWord")}</span> <b>${delta.amount}</b> <span>${unit}</span><span class="verdict">, ${verdictText(b.used[k], b.target[k])}</span></div></div>`;
           };
         return `<div class="day-head"><span>${t("dayTotals")} <button type="button" class="ai-info-btn" data-day-info="1" title="${t("dayInfoTitle")}" aria-label="${t("dayInfoTitle")}">i</button></span><button type="button" class="btn small secondary" data-analyze="day" data-date="${esc(date)}" data-i18n="analyzeDay">${t("analyzeDay")}</button></div><div class="day-totals">${row("kcal", t("calories"), t("kcal"))}${row("protein", t("protein"), t("g"))}${row("fat", t("fat"), t("g"))}${row("carbs", t("carbs"), t("g"))}</div>`;
       }
@@ -14603,7 +14657,20 @@
         );
         let emptyHtml =
           inboxSessionAccepted > 0
-            ? `<div class="inbox-all-saved"><div class="inbox-all-saved-icon">🥑✨</div><strong class="inbox-all-saved-title">${esc(t("inboxAllSavedTitle"))}</strong><p class="inbox-all-saved-desc">${esc(t("inboxAllSavedDesc"))}</p></div>`
+            ? (() => {
+                let isUk = lang() === "uk";
+                let defaultTitle = isUk
+                  ? "Усі надіслані продукти збережено! 🥑🎉"
+                  : "All shared products saved! 🥑🎉";
+                let defaultDesc = isUk
+                  ? "Усі продукти від друзів успішно збережено до списку ваших продуктів. Можна закривати вікно!"
+                  : "All shared products are safely saved to your products list. You can close this window whenever you're ready!";
+                let rawTitle = t("inboxAllSavedTitle");
+                let rawDesc = t("inboxAllSavedDesc");
+                let titleVal = (!rawTitle || rawTitle === "inboxAllSavedTitle") ? defaultTitle : rawTitle;
+                let descVal = (!rawDesc || rawDesc === "inboxAllSavedDesc") ? defaultDesc : rawDesc;
+                return `<div class="inbox-all-saved"><div class="inbox-all-saved-icon">🥑✨</div><strong class="inbox-all-saved-title">${esc(titleVal)}</strong><p class="inbox-all-saved-desc">${esc(descVal)}</p></div>`;
+              })()
             : `<p class="muted">${esc(t("noInboxItems"))}</p>`;
         $("#inbox-body").innerHTML =
           inboxRows
@@ -14710,6 +14777,10 @@
           return;
         }
         inboxSessionAccepted = 0;
+        let titleEl = $("#inbox-title");
+        if (titleEl) titleEl.textContent = t("inboxTitle");
+        let closeBtn = $("#inbox-modal [data-close-inbox]");
+        if (closeBtn) closeBtn.textContent = t("close");
         renderInbox();
         $("#inbox-modal").classList.add("open");
         updateScrollLock();
@@ -17057,6 +17128,20 @@
         $("#info-modal").classList.add("open");
         updateScrollLock();
       }
+      function openNutritionInfo(k) {
+        let defs = {
+          kcal: { t: "nutritionKcalTitle", d: "nutritionKcalDesc" },
+          protein: { t: "nutritionProteinTitle", d: "nutritionProteinDesc" },
+          fat: { t: "nutritionFatTitle", d: "nutritionFatDesc" },
+          carbs: { t: "nutritionCarbsTitle", d: "nutritionCarbsDesc" },
+        };
+        let m = defs[k];
+        if (!m) return;
+        $("#info-title").textContent = t(m.t);
+        $("#info-body").innerHTML = t(m.d);
+        $("#info-modal").classList.add("open");
+        updateScrollLock();
+      }
       function closeProductImport() {
         let m = $("#product-import-modal");
         if (m) {
@@ -17205,8 +17290,23 @@
         if (e.target === $("#product-import-modal")) closeProductImport();
       };
       $("#diary-summary").onclick = (e) => {
+        let nb = e.target.closest("[data-nutrition-info]");
+        if (nb) {
+          e.preventDefault();
+          return openNutritionInfo(nb.dataset.nutritionInfo);
+        }
         if (e.target.closest("[data-day-info]")) openInfo();
       };
+      let homeStats = $("#view-home .stats");
+      if (homeStats) {
+        homeStats.onclick = (e) => {
+          let nb = e.target.closest("[data-nutrition-info]");
+          if (nb) {
+            e.preventDefault();
+            openNutritionInfo(nb.dataset.nutritionInfo);
+          }
+        };
+      }
       $("#progress-stats").onclick = (e) => {
         let b = e.target.closest("[data-metric-info]");
         if (b) {
