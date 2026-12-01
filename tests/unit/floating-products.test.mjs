@@ -414,6 +414,7 @@ test("Meals: action buttons are always visible on meal cards and styled with con
   assert.ok(html.includes("mealActionFilled_"));
   assert.ok(html.includes("mealActionEmpty_"));
   assert.ok(html.includes("meal-add-food-btn"));
+  assert.ok(html.includes("hasT = (k) =>"));
 });
 
 test("Scroll to top: companion button exists, is opposite mascot, and transitions smoothly", async () => {

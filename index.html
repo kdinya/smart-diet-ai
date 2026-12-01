@@ -6811,6 +6811,7 @@
         installPrompt = null,
         previousAI = null;
       const lang = () => (state.prefs.lang === "uk" ? "uk" : "en"),
+        hasT = (k) => Boolean(I[lang()]?.[k] || I.en?.[k]),
         t = (k) => I[lang()][k] || I.en[k] || k,
         toastT = (k) => I[lang()][k + "Fun"] || t(k),
         esc = (s) =>
