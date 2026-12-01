@@ -2961,6 +2961,9 @@ body.modal-open {
 .meal-card .meal-body > [data-action="add-food"] {
   width: 100%;
 }
+#diary-meals .meal-card.collapsed .meal-body {
+  display: none;
+}
 .meal-top {
   display: flex;
   align-items: flex-start;
@@ -6695,10 +6698,20 @@ body:not(:has(#view-products.active)) #catalog-nav-slot {
   transition:
     left 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
     transform 0.18s ease,
+    opacity 0.2s ease,
+    visibility 0.2s ease,
     background-color 0.18s ease,
     box-shadow 0.18s ease;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.scroll-to-top-btn.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 .scroll-to-top-btn:hover {
   background: var(--mint, #e8f5ec);

@@ -663,3 +663,55 @@ test("nutrition info buttons on Home and Diary open informative dialog and fit 3
     expect(btnBox.x + btnBox.width).toBeLessThanOrEqual(metricBox.x + metricBox.width + 1);
   }
 });
+
+test.describe('Smoke: meal add buttons, friends order and scroll-to-top', () => {
+  test('home keeps add buttons on collapsed meals while the diary shows them only when a meal is expanded', async ({ page }) => {
+    await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [] });
+
+    await openView(page, 'home');
+    const homeCollapsed = page.locator('#home-meals .meal-card.collapsed').first();
+    await expect(homeCollapsed).toBeVisible();
+    await expect(homeCollapsed.locator('[data-action="add-food"]')).toBeVisible();
+
+    await openView(page, 'diary');
+    const diaryCard = page.locator('#diary-meals .meal-card').first();
+    const addBtn = diaryCard.locator('[data-action="add-food"]');
+    const toggle = diaryCard.locator('[data-toggle-meal]');
+    if (await diaryCard.evaluate((el) => el.classList.contains('collapsed'))) await toggle.click();
+    await expect(addBtn).toBeVisible();
+    await toggle.click();
+    await expect(diaryCard).toHaveClass(/collapsed/);
+    await expect(addBtn).toBeHidden();
+    await toggle.click();
+    await expect(addBtn).toBeVisible();
+  });
+
+  test('friends settings follow the agreed order and incoming requests start collapsed', async ({ page }) => {
+    await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [] });
+    const order = await page.evaluate(() => {
+      const ids = ['app-users', 'friends-list', 'friend-invite-group', 'incoming-requests-group', 'sent-requests-group', 'sent-shares-group'];
+      const nodes = ids.map((id) => document.getElementById(id));
+      return nodes.every((node, i) => i === 0 || (nodes[i - 1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
+    });
+    expect(order).toBe(true);
+    const incoming = page.locator('#incoming-requests-group');
+    await expect(incoming).not.toHaveAttribute('open', '');
+    expect(await page.locator('#incoming-requests-group #friend-requests').count()).toBe(1);
+  });
+
+  test('scroll-to-top button appears only after scrolling 200px', async ({ page }) => {
+    await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [] });
+    await openView(page, 'settings');
+    const btn = page.locator('#scroll-to-top-btn');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(btn).not.toHaveClass(/is-visible/);
+    await page.evaluate(() => window.scrollTo(0, 150));
+    await expect(btn).not.toHaveClass(/is-visible/);
+    await page.evaluate(() => window.scrollTo(0, 260));
+    await expect(btn).toHaveClass(/is-visible/);
+    await expect(btn).toBeVisible();
+    await btn.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(200);
+    await expect(btn).not.toHaveClass(/is-visible/);
+  });
+});
