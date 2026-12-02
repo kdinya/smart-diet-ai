@@ -841,7 +841,7 @@ test('the weight goal dialog is localized in Ukrainian and can be dismissed with
   await page.fill('#weight-value', '90');
   await page.locator('#weight-save').click();
   await expect(page.locator('#weight-goal-title')).toHaveText('Перевір денні цілі');
-  await expect(page.locator('#weight-goal-message')).toContainText('щонайменше на 10 ккал');
+  await expect(page.locator('#weight-goal-message')).toContainText('нижче за поточну ціль');
   await expect(page.locator('#weight-goal-cancel')).toHaveText('Залишити поточні');
   await page.locator('#weight-goal-cancel').click();
   const saved = await readStore(page);
@@ -849,7 +849,7 @@ test('the weight goal dialog is localized in Ukrainian and can be dismissed with
   expect(saved.weights.map(item => item.value)).toContain(90);
 });
 
-test('a recommendation less than 10 kcal below the saved goal does not open the goal dialog', async ({ page }) => {
+test('a recommendation lower than the saved goal opens the goal dialog even if the difference is under 10 kcal', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-03T12:00:00') });
   const prefs = { ...BASE_PREFS, botMode: 'mascot', age: 35, sex: 'male', height: 180, currentWeight: 100, currentWeightDate: '2026-10-01', targetWeight: 80, activity: 'low', pace: 20, kcal: 1790, protein: 160, carbs: 200, fat: 70 };
   await openApp(page, { prefs, foods: [], weights: [] });
@@ -857,10 +857,25 @@ test('a recommendation less than 10 kcal below the saved goal does not open the 
   await page.locator('[data-action="add-weight"]').first().click();
   await page.fill('#weight-value', '90');
   await page.locator('#weight-save').click();
+  await expect(page.locator('#weight-goal-modal')).toHaveClass(/open/);
+  await expect(page.locator('#weight-goal-message')).toContainText('below your current 1790 kcal goal');
+  await page.locator('#weight-goal-cancel').click();
   await expect(page.locator('#weight-goal-modal')).not.toHaveClass(/open/);
   await page.evaluate(() => showView('stats'));
   await expect(page.locator('#progress-notes .progress-target-note')).toContainText('1781 kcal');
   expect((await readStore(page)).prefs.kcal).toBe(1790);
+});
+
+test('a weigh-in where calculated calories are not lower than saved goals does not open the goal dialog', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-03T12:00:00') });
+  const prefs = { ...BASE_PREFS, botMode: 'mascot', age: 35, sex: 'male', height: 180, currentWeight: 100, currentWeightDate: '2026-10-01', targetWeight: 80, activity: 'low', pace: 20, kcal: 1780, protein: 160, carbs: 200, fat: 70 };
+  await openApp(page, { prefs, foods: [], weights: [] });
+  await page.clock.fastForward(2200);
+  await page.locator('[data-action="add-weight"]').first().click();
+  await page.fill('#weight-value', '90');
+  await page.locator('#weight-save').click();
+  await expect(page.locator('#weight-goal-modal')).not.toHaveClass(/open/);
+  expect((await readStore(page)).prefs.kcal).toBe(1780);
 });
 
 test('a recommendation exactly 10 kcal below the saved goal opens the goal dialog', async ({ page }) => {
@@ -872,9 +887,38 @@ test('a recommendation exactly 10 kcal below the saved goal opens the goal dialo
   await page.fill('#weight-value', '90');
   await page.locator('#weight-save').click();
   await expect(page.locator('#weight-goal-modal')).toHaveClass(/open/);
-  await expect(page.locator('#weight-goal-message')).toContainText('at least 10 kcal below');
+  await expect(page.locator('#weight-goal-message')).toContainText('below your current 1791 kcal goal');
   await page.locator('#weight-goal-cancel').click();
   expect((await readStore(page)).prefs.kcal).toBe(1791);
+});
+
+test('subsequent lower weigh-in after accepting a custom pace calculates from base pace and offers updated goals', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-03T12:00:00') });
+  const prefs = { ...BASE_PREFS, botMode: 'mascot', age: 35, sex: 'male', height: 180, currentWeight: 100, currentWeightDate: '2026-10-01', targetWeight: 80, activity: 'low', pace: 20, kcal: 2236, protein: 160, carbs: 200, fat: 70 };
+  await openApp(page, { prefs, foods: [], weights: [] });
+  await page.clock.fastForward(2200);
+  await page.locator('[data-action="add-weight"]').first().click();
+  await page.fill('#weight-value', '90');
+  await page.locator('#weight-save').click();
+  await expect(page.locator('#weight-goal-modal')).toHaveClass(/open/);
+  await page.locator('#weight-goal-apply').click();
+  await expect(page.locator('#weight-goal-modal')).not.toHaveClass(/open/);
+  const store1 = await readStore(page);
+  expect(store1.prefs.kcal).toBe(1781);
+  expect(store1.prefs.pace).toBe('custom_90.0');
+
+  await page.clock.fastForward(86_400_000);
+  await page.locator('[data-action="add-weight"]').first().click();
+  await page.fill('#weight-value', '89');
+  await page.locator('#weight-save').click();
+  await expect(page.locator('#weight-goal-modal')).toHaveClass(/open/);
+  const offeredKcal = Number(await page.locator('#weight-goal-kcal').inputValue());
+  expect(offeredKcal).toBeLessThan(1781);
+  await page.locator('#weight-goal-cancel').click();
+  await expect(page.locator('#weight-goal-modal')).not.toHaveClass(/open/);
+  const store2 = await readStore(page);
+  expect(store2.prefs.kcal).toBe(1781);
+  expect(store2.prefs.pace).toBe('custom_90.0');
 });
 
 test('a lower weigh-in shows same-pace calories and macros in progress without changing saved goals', async ({ page }) => {

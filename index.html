@@ -6319,11 +6319,13 @@
               "Friends settings are grouped in a clearer order, with invites and incoming requests collapsed by default.",
               "Meal add buttons are always visible on Home and in expanded Diary meals.",
               "Collapsed ingredient rows show grams before calories, and the dish summary has one frame.",
+              "Prompting updated calories and macros on new lower weigh-ins, with live auto-recalculated macros when editing calories.",
             ],
             uk: [
               "Налаштування друзів впорядковано, а запрошення та вхідні запити згорнуті за замовчуванням.",
               "Кнопки додавання видно завжди на головній і в розгорнутих прийомах щоденника.",
               "У згорнутих складниках грами показано перед калоріями, а підсумок має одну рамку.",
+              "Пропозиція оновлених калорій та макросів при новому меншому зважуванні з автоперерахунком БЖВ при введенні калорій.",
             ],
           },
         },
@@ -12841,22 +12843,47 @@
           row(t("bmiStatus"), status) +
           `<div class="notice">${t("bmiNote")}${b.senior ? " " + t("bmiSenior") : ""}</div>`;
       }
-      function lowerWeightPlanRecommendation() {
+      function getProfileBasePace(p) {
+        if ([10, 20, 25].includes(+p?.pace)) return +p.pace;
+        if (p?.basePace && [10, 20, 25].includes(+p.basePace)) return +p.basePace;
+        let cp = (p?.customPaces || []).find((x) => x.id === p?.pace);
+        if (cp?.basePace && [10, 20, 25].includes(+cp.basePace)) return +cp.basePace;
+        if (cp && cp.weight && cp.kcal && p?.height && ageOf(p)) {
+          let af =
+              { low: 1.2, light: 1.375, moderate: 1.55, high: 1.725 }[
+                p.activity
+              ] || 1.2,
+            bmr =
+              10 * cp.weight +
+              6.25 * p.height -
+              5 * ageOf(p) +
+              (p.sex === "male" ? 5 : p.sex === "female" ? -161 : -78),
+            tdee = Math.round(bmr * af),
+            deficit = Math.max(0, tdee - cp.kcal),
+            pct = tdee > 0 ? (deficit / tdee) * 100 : 20;
+          if (pct >= 22.5) return 25;
+          if (pct >= 15) return 20;
+          if (pct >= 5) return 10;
+        }
+        return 20;
+      }
+      function lowerWeightPlanRecommendation(weighInValue) {
         let p = state.prefs || {},
-          latest = latestActiveWeight(),
-          current = +p.currentWeight || 0;
-        if (isPediatricProfile(p)) return null;
-        if (
-          !latest ||
-          !(latest.v > 0) ||
-          !current ||
-          latest.v >= current ||
-          isMaintenance(p)
-        )
-          return null;
-        let rec = formulaRecommendation({ ...p, currentWeight: latest.v });
+          targetWeight =
+            Number(weighInValue) > 0
+              ? Number(weighInValue)
+              : Number(latestActiveWeight()?.v) || 0;
+        if (isPediatricProfile(p) || isMaintenance(p)) return null;
+        if (!(targetWeight > 0)) return null;
+        let targetPace = getProfileBasePace(p);
+        let rec = formulaRecommendation({
+          ...p,
+          pace: targetPace,
+          currentWeight: targetWeight,
+          calculationWeight: targetWeight,
+        });
         return rec && !rec.maintenance && rec.kcal < (+p.kcal || 0)
-          ? { weight: latest.v, ...rec }
+          ? { weight: targetWeight, ...rec, baseRecommendation: rec }
           : null;
       }
       function weightPlanReviewDue(current, recommended) {
@@ -12867,8 +12894,7 @@
           Number.isFinite(next) &&
           used > 0 &&
           next > 0 &&
-          next < used &&
-          used - next >= 10
+          next < used
         );
       }
       function goalAchievementReviewRecommendation(
@@ -13204,6 +13230,7 @@
             lastPlanReviewDate: iso(),
           };
         } else {
+          let basePace = getProfileBasePace(state.prefs);
           let customPaceId = "custom_" + weight.toFixed(1),
             customItem = {
               id: customPaceId,
@@ -13213,6 +13240,7 @@
               carbs,
               fat,
               date: iso(),
+              basePace,
             },
             customPaces = Array.isArray(state.prefs.customPaces)
               ? [...state.prefs.customPaces]
@@ -13231,7 +13259,9 @@
             carbs,
             fat,
             pace: customPaceId,
+            basePace,
             customPaces,
+            recommendation: base || state.prefs.recommendation,
             lastPlanReviewDate: iso(),
             maintenanceGoalsCustom: false,
           };
@@ -18035,7 +18065,7 @@
           openWeightGoalReview(trend);
           return;
         }
-        let recommendation = lowerWeightPlanRecommendation();
+        let recommendation = lowerWeightPlanRecommendation(value);
         if (
           recommendation &&
           weightPlanReviewDue(state.prefs.kcal, recommendation.kcal)
@@ -18449,6 +18479,9 @@
             $("#profile-pace").value.startsWith("custom_")
               ? $("#profile-pace").value
               : +$("#profile-pace").value,
+          basePace: [10, 20, 25].includes(+$("#profile-pace").value)
+            ? +$("#profile-pace").value
+            : before.basePace || getProfileBasePace(before),
           name: $("#pref-name").value.trim(),
         };
         p.age = ageOf(p);
@@ -18591,6 +18624,7 @@
           p.age = ageOf(p);
           let rec = formulaRecommendation(p);
           if (!rec) return;
+          if ([10, 20, 25].includes(+p.pace)) state.prefs.basePace = +p.pace;
           let next = {
             ...p,
             kcal: rec.kcal,
