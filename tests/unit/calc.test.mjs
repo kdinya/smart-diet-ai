@@ -561,6 +561,18 @@ test('changing one plate ingredient changes only that ingredient', () => {
   assert.equal(calc.calcPlateTotals([{ ...plate[0], grams: 200, baseGrams: 100 }, plate[1]]).grams, 300);
 });
 
+test('a plate ingredient set to zero grams keeps its nutrition reference', () => {
+  const plate = [{ id: 'a', name: 'Rice', grams: 0, baseGrams: 100, baseKcal: 130, baseProtein: 2.7, baseFat: 0.3, baseCarbs: 28, enabled: true }];
+  const built = calc.buildPlateComponents(plate);
+  assert.equal(built[0].grams, 0);
+  assert.equal(built[0].kcal, 0);
+  assert.equal(built[0].baseGrams, 100);
+  assert.equal(built[0].baseKcal, 130);
+  const restored = calc.buildPlateComponents([{ ...built[0], grams: 50 }]);
+  assert.equal(restored[0].kcal, 65);
+  assert.equal(restored[0].carbs, 14);
+});
+
 test('the plate flag can be set and removed without touching ingredient values', () => {
   const comps = [{ id: 'a', name: 'Oats', grams: 60, kcal: 230, enabled: true }];
   const marked = calc.withPlateFlag(comps, true);

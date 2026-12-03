@@ -3906,6 +3906,10 @@
               </div>
             </div>
             <div class="field">
+              <label data-i18n="date">Date</label
+              ><input type="text" id="food-date" readonly class="cal-input" />
+            </div>
+            <div class="field">
               <label data-i18n="mealType" id="food-meal-label">Meal</label>
               <input type="hidden" id="food-meal" value="breakfast" />
               <div
@@ -3915,6 +3919,15 @@
                 aria-labelledby="food-meal-label"
               ></div>
             </div>
+            <label
+              class="auto-calc plate-mode-label hidden"
+              id="food-plate-label"
+              style="margin: 0 0 12px"
+              ><input type="checkbox" id="food-plate-mode" /><span
+                data-i18n="plateModeLabel"
+                >Plate (My set): count ingredients exactly as entered</span
+              ></label
+            >
             <div class="field hidden" id="portion-field">
               <label data-i18n="portions">Portions</label
               ><select id="food-portions"></select
@@ -4000,25 +4013,7 @@
                 >Recalculate the rest proportionally</span
               ></label
             >
-            <div class="field">
-              <label data-i18n="date">Date</label
-              ><input type="text" id="food-date" readonly class="cal-input" />
-            </div>
             <div class="field hidden" id="food-components-field">
-              <label
-                id="food-components-title"
-                class="muted"
-                data-i18n="componentsPickTitle"
-              ></label>
-              <label
-                class="auto-calc plate-mode-label hidden"
-                id="food-plate-label"
-                style="margin: 4px 0 8px"
-                ><input type="checkbox" id="food-plate-mode" /><span
-                  data-i18n="plateModeLabel"
-                  >Plate: count ingredients exactly as entered</span
-                ></label
-              >
               <p
                 class="field-hint companion-portion-note"
                 data-i18n="companionPortionNote"
@@ -4033,6 +4028,11 @@
                   border-left: 3px solid var(--accent, #28754f);
                 "
               ></p>
+              <label
+                id="food-components-title"
+                class="muted"
+                data-i18n="componentsPickTitle"
+              ></label>
               <div id="food-components-list" class="companion-list"></div>
             </div>
             <div class="field hidden" id="product-companions-field">
@@ -4237,7 +4237,7 @@
           ><label class="auto-calc plate-mode-label" style="margin: 0 0 12px"
             ><input type="checkbox" id="composite-plate" /><span
               data-i18n="plateModeLabel"
-              >Plate: count ingredients exactly as entered</span
+              >Plate (My set): count ingredients exactly as entered</span
             ></label
           ><button
             type="button"
@@ -4782,6 +4782,23 @@
           />
         </div>
         <div id="pick-meal-pane" class="hidden">
+          <div class="field">
+            <label data-i18n="date">Date</label>
+            <div class="pick-meals" id="pick-dates"></div>
+          </div>
+          <div class="field">
+            <label data-i18n="mealType">Meal</label>
+            <div class="pick-meals" id="pick-meals"></div>
+          </div>
+          <label
+            class="auto-calc plate-mode-label hidden"
+            id="pick-plate-label"
+            style="margin: 0 0 12px"
+            ><input type="checkbox" id="pick-plate-mode" /><span
+              data-i18n="plateModeLabel"
+              >Plate (My set): count ingredients exactly as entered</span
+            ></label
+          >
           <div class="form-row" data-plate-hide>
             <div class="field">
               <label data-i18n="portions">Portions</label
@@ -4847,24 +4864,7 @@
               />
             </div>
           </div>
-          <div class="field">
-            <label data-i18n="date">Date</label>
-            <div class="pick-meals" id="pick-dates"></div>
-          </div>
-          <div class="field">
-            <label data-i18n="mealType">Meal</label>
-            <div class="pick-meals" id="pick-meals"></div>
-          </div>
           <div class="field hidden" id="pick-components-field">
-            <label id="pick-components-title" class="muted"></label>
-            <label
-              class="auto-calc plate-mode-label"
-              style="margin: 4px 0 8px"
-              ><input type="checkbox" id="pick-plate-mode" /><span
-                data-i18n="plateModeLabel"
-                >Plate: count ingredients exactly as entered</span
-              ></label
-            >
             <p
               class="field-hint companion-portion-note"
               id="pick-components-note"
@@ -4880,6 +4880,7 @@
                 border-left: 3px solid var(--accent, #28754f);
               "
             ></p>
+            <label id="pick-components-title" class="muted"></label>
             <div id="pick-components-list" class="companion-list"></div>
           </div>
           <div class="field hidden" id="pick-companions-field">
@@ -6385,13 +6386,23 @@
               "Режим «Тарілка» для складних страв: інгредієнти рахуються рівно в тих грамах, які ти ввів, без порцій і пропорцій. Його можна ввімкнути у страві або під час додавання в прийом їжі.",
             ],
           },
+          fixed: {
+            en: [
+              "Ingredients no longer lose their calories and macros when their amount is retyped.",
+            ],
+            uk: [
+              "Інгредієнти більше не втрачають калорії та БЖВ, коли їхню кількість вводять заново.",
+            ],
+          },
           improved: {
             en: [
               "Composite dishes are added and edited by eaten grams or calories, without a portions field.",
+              "Clearer order of fields when adding and editing meal entries.",
               "Improved minor interface details.",
             ],
             uk: [
               "Складні страви додаються й редагуються за з’їденими грамами або калоріями, без поля порцій.",
+              "Зручніший порядок полів під час додавання й редагування записів.",
               "Покращено дрібні деталі інтерфейсу.",
             ],
           },
@@ -8627,12 +8638,17 @@
         if (!ing) return;
         let newG = +e.target.value;
         if (!(newG >= 0 && newG <= 9999999)) return;
-        let factor = (+ing.grams || 0) > 0 ? newG / ing.grams : 1;
+        let ref = componentRef(ing, false),
+          factor = ref
+            ? newG / ref.grams
+            : (+ing.grams || 0) > 0
+              ? newG / ing.grams
+              : 1;
         ing.grams = newG;
-        ing.kcal = Math.round((+ing.kcal || 0) * factor * 10) / 10;
-        ing.protein = Math.round((+ing.protein || 0) * factor * 10) / 10;
-        ing.fat = Math.round((+ing.fat || 0) * factor * 10) / 10;
-        ing.carbs = Math.round((+ing.carbs || 0) * factor * 10) / 10;
+        ["kcal", "protein", "fat", "carbs"].forEach((k) => {
+          ing[k] =
+            Math.round((ref ? ref[k] : +ing[k] || 0) * factor * 10) / 10;
+        });
         let card = e.target.closest("[data-ingredient-id]");
         if (card) {
           let macroEl = card.querySelector("[data-ingredient-macros]");
@@ -8894,13 +8910,34 @@
         );
         if (el) el.outerHTML = pickPlateTotalHtml(tot);
       }
+      const componentRefs = new WeakMap();
+      function componentRef(c, useBase = true) {
+        let ref = componentRefs.get(c);
+        if (ref) return ref;
+        let g = useBase && +c.baseGrams > 0 ? +c.baseGrams : +c.grams || 0;
+        if (!(g > 0)) return null;
+        ref = { grams: g };
+        ["kcal", "protein", "fat", "carbs"].forEach((k) => {
+          let bk = "base" + k[0].toUpperCase() + k.slice(1);
+          ref[k] =
+            useBase && c[bk] != null && Number.isFinite(+c[bk])
+              ? +c[bk]
+              : +c[k] || 0;
+        });
+        componentRefs.set(c, ref);
+        return ref;
+      }
       function rescalePickComponent(c, g) {
-        let ref = +c.baseGrams > 0 ? +c.baseGrams : +c.grams || 0,
-          f = ref > 0 ? g / ref : 1,
+        let ref = componentRef(c),
+          f = ref ? g / ref.grams : 1,
           r = (v) => Math.round(v * 100) / 100;
         ["kcal", "protein", "fat", "carbs"].forEach((k) => {
           let bk = "base" + k[0].toUpperCase() + k.slice(1),
-            v = Number.isFinite(+c[bk]) && c[bk] != null ? +c[bk] : +c[k] || 0;
+            v = ref
+              ? ref[k]
+              : Number.isFinite(+c[bk]) && c[bk] != null
+                ? +c[bk]
+                : +c[k] || 0;
           c[bk] = r(v * f);
           c[k] = c[bk];
         });
@@ -8961,6 +8998,7 @@
                 ? productComponents(src)
                 : [];
         $("#pick-components-field").classList.toggle("hidden", !comps.length);
+        $("#pick-plate-label").classList.toggle("hidden", !comps.length);
         if (!comps.length) {
           $("#pick-components-list").innerHTML = "";
           $("#pick-meal-pane").classList.remove("is-plate-entry");
@@ -9323,6 +9361,23 @@
           .querySelectorAll("select.companion-select")
           .forEach(enhanceSelect);
       }
+      function rescaleFoodComponent(c, g) {
+        let ref = componentRef(c),
+          f = ref ? g / ref.grams : 1,
+          r = (v) => Math.round(v * 10) / 10;
+        ["kcal", "protein", "fat", "carbs"].forEach((k) => {
+          let bk = "base" + k[0].toUpperCase() + k.slice(1),
+            v = ref
+              ? ref[k]
+              : Number.isFinite(+c[bk])
+                ? +c[bk]
+                : +c[k] || 0;
+          c[bk] = r(v * f);
+          c[k] = c[bk];
+        });
+        c.grams = g;
+        c.baseGrams = g;
+      }
       $("#food-components-list").addEventListener("input", (e) => {
         let id = e.target.dataset.componentGrams;
         if (!id) return;
@@ -9330,22 +9385,7 @@
           g = +e.target.value;
         if (!c || !(g >= 0 && g <= 9999999)) return;
         foodComponentGrams.set(id, g);
-        let oldG = +c.baseGrams > 0 ? +c.baseGrams : (+c.grams > 0 ? +c.grams : 0);
-        let factor = oldG > 0 ? g / oldG : 1;
-        c.grams = g;
-        c.baseGrams = g;
-        if (Number.isFinite(+c.baseKcal)) c.baseKcal = Math.round(+c.baseKcal * factor * 10) / 10;
-        else if (Number.isFinite(+c.kcal)) c.baseKcal = Math.round(+c.kcal * factor * 10) / 10;
-        if (Number.isFinite(+c.baseProtein)) c.baseProtein = Math.round(+c.baseProtein * factor * 10) / 10;
-        else if (Number.isFinite(+c.protein)) c.baseProtein = Math.round(+c.protein * factor * 10) / 10;
-        if (Number.isFinite(+c.baseFat)) c.baseFat = Math.round(+c.baseFat * factor * 10) / 10;
-        else if (Number.isFinite(+c.fat)) c.baseFat = Math.round(+c.fat * factor * 10) / 10;
-        if (Number.isFinite(+c.baseCarbs)) c.baseCarbs = Math.round(+c.baseCarbs * factor * 10) / 10;
-        else if (Number.isFinite(+c.carbs)) c.baseCarbs = Math.round(+c.carbs * factor * 10) / 10;
-        c.kcal = c.baseKcal;
-        c.protein = c.baseProtein;
-        c.fat = c.baseFat;
-        c.carbs = c.baseCarbs;
+        if (g > 0) rescaleFoodComponent(c, g);
         let card = e.target.closest("[data-component-item]");
         if (card) {
           let macroEl = card.querySelector("[data-component-macros]");

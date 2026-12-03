@@ -900,6 +900,131 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       expect(await page.evaluate(() => state.foods[0].components.map((c) => [c.grams, c.kcal, c.plate]))).toEqual([[200, 260, true], [50, 125, true]]);
     });
 
+    const topOf = async (page, sel) => (await page.locator(sel).first().boundingBox()).y;
+
+    test('the meal picker shows date, meal, plate toggle, amounts, note, ingredients and the add button in order', async ({ page }) => {
+      await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [plateDish(false)], foods: [], weights: [] });
+      await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Lunch plate')));
+      await expect(page.locator('#pick-plate-label')).toContainText('Plate (My set)');
+      const order = ['#pick-dates', '#pick-meals', '#pick-plate-mode', '#pick-grams', '#pick-kcal', '#pick-components-note', '#pick-components-title', '#pick-components-list [data-component-item]', '#pick-component-add', '#pick-add'];
+      let prev = -1;
+      for (const sel of order) {
+        await expect(page.locator(sel).first()).toBeVisible();
+        const y = await topOf(page, sel);
+        expect(y, sel).toBeGreaterThan(prev);
+        prev = y;
+      }
+      await page.locator('#pick-plate-mode').check();
+      await expect(page.locator('#pick-grams')).toBeHidden();
+      await expect(page.locator('#pick-kcal')).toBeHidden();
+      expect(await topOf(page, '#pick-plate-mode')).toBeLessThan(await topOf(page, '#pick-components-note'));
+    });
+
+    test('the plate toggle is hidden in the meal picker for a simple product', async ({ page }) => {
+      await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [milk], foods: [], weights: [] });
+      await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Milk')));
+      await expect(page.locator('#pick-grams')).toBeVisible();
+      await expect(page.locator('#pick-plate-label')).toBeHidden();
+    });
+
+    test('the meal entry editor shows date, meal, plate toggle, amounts, note, ingredients and save in order', async ({ page }) => {
+      const today = new Date().toLocaleDateString('en-CA');
+      await openApp(page, {
+        prefs: { ...BASE_PREFS, lang: 'en' },
+        products: [plateDish(false)],
+        foods: [{
+          id: 'food-recipe-1', name: 'Lunch plate', meal: 'lunch', grams: 300, kcal: 510, protein: 31, fat: 16, carbs: 56,
+          date: today, createdAt: Date.now(),
+          components: plateDish(false).components,
+        }],
+        weights: [],
+      });
+      await openView(page, 'diary');
+      await page.locator('#diary-meals [data-edit-food]').click();
+      await expect(page.locator('#modal')).toHaveClass(/open/);
+      await expect(page.locator('#food-plate-mode')).not.toBeChecked();
+      const order = ['#food-date', '#food-meal-buttons', '#food-plate-mode', '#food-grams', '#food-protein', '#food-components-field .companion-portion-note', '#food-components-title', '#food-components-list [data-component-item]', '#food-component-add', '#food-save'];
+      let prev = -1;
+      for (const sel of order) {
+        await expect(page.locator(sel).first()).toBeVisible();
+        const y = await topOf(page, sel);
+        expect(y, sel).toBeGreaterThan(prev);
+        prev = y;
+      }
+      await page.locator('#food-plate-mode').check();
+      await expect(page.locator('#food-grams')).toBeHidden();
+      await expect(page.locator('#food-auto')).toBeHidden();
+    });
+
+    test('clearing an ingredient amount while editing a meal entry keeps its calories and macros', async ({ page }) => {
+      const today = new Date().toLocaleDateString('en-CA');
+      await openApp(page, {
+        prefs: { ...BASE_PREFS, lang: 'en' },
+        products: [plateDish(true)],
+        foods: [{
+          id: 'food-plate-2', name: 'Lunch plate', meal: 'lunch', grams: 300, kcal: 510, protein: 31, fat: 16, carbs: 56,
+          date: today, createdAt: Date.now(),
+          components: plateDish(true).components,
+        }],
+        weights: [],
+      });
+      await openView(page, 'diary');
+      await page.locator('#diary-meals [data-edit-food]').click();
+      await expect(page.locator('#modal')).toHaveClass(/open/);
+      await page.locator('[data-companion-toggle="' + RICE + '"]').click();
+      const rice = page.locator('#food-components-list [data-component-grams="' + RICE + '"]');
+      await rice.fill('');
+      await rice.pressSequentially('150');
+      await expect(page.locator('#food-components-list [data-food-total]')).toContainText('445');
+      await page.click('#food-save');
+      await expect(page.locator('#modal')).not.toHaveClass(/open/);
+      expect(await page.evaluate(() => state.foods[0].components.map((c) => [c.grams, c.kcal, c.protein, c.fat, c.carbs]))).toEqual([[150, 195, 3.8, 0.8, 42], [100, 250, 26, 15, 0]]);
+    });
+
+    test('typing a plate ingredient amount digit by digit in the meal picker keeps small macros', async ({ page }) => {
+      await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [plateDish(true)], foods: [], weights: [] });
+      await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Lunch plate')));
+      await page.locator('#pick-components-list [data-companion-toggle="' + RICE + '"]').click();
+      const rice = page.locator('#pick-components-list [data-component-grams="' + RICE + '"]');
+      await rice.fill('');
+      await rice.pressSequentially('150');
+      await page.click('#pick-add');
+      await expect.poll(() => page.evaluate(() => state.foods.length)).toBe(1);
+      expect(await page.evaluate(() => state.foods[0].components.map((c) => [c.grams, c.kcal, c.fat, c.carbs]))).toEqual([[150, 195, 0.8, 42], [100, 250, 15, 0]]);
+    });
+
+    test('typing an ingredient amount digit by digit in the composite editor keeps its nutrition', async ({ page }) => {
+      await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [plateDish(false)], foods: [], weights: [] });
+      await page.evaluate(() => openCompositeModal(state.products.find((p) => p.name === 'Lunch plate')));
+      await page.locator('#composite-ingredients-list [data-ingredient-id="' + RICE + '"] [data-companion-toggle]').click();
+      const rice = page.locator('#composite-ingredients-list [data-ingredient-grams="' + RICE + '"]');
+      await rice.fill('');
+      await rice.pressSequentially('150');
+      await page.click('#composite-save-btn');
+      await expect.poll(() => page.evaluate(() => state.products[0].components[0].grams)).toBe(150);
+      expect(await page.evaluate(() => state.products[0].components.map((c) => [c.grams, c.kcal, c.protein, c.fat, c.carbs]))).toEqual([[150, 195, 3.8, 0.8, 42], [100, 250, 26, 15, 0]]);
+    });
+
+    test('the meal entry editor with the plate toggle fits a 360px screen', async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 740 });
+      const today = new Date().toLocaleDateString('en-CA');
+      await openApp(page, {
+        prefs: { ...BASE_PREFS, lang: 'uk' },
+        products: [plateDish(false)],
+        foods: [{ id: 'food-recipe-3', name: 'Lunch plate', meal: 'lunch', grams: 300, kcal: 510, protein: 31, fat: 16, carbs: 56, date: today, createdAt: Date.now(), components: plateDish(false).components }],
+        weights: [],
+      });
+      await openView(page, 'diary');
+      await page.locator('#diary-meals [data-edit-food]').click();
+      await expect(page.locator('#modal')).toHaveClass(/open/);
+      for (const sel of ['#food-plate-label', '#food-meal-buttons', '#food-components-field .companion-portion-note', '#food-component-add']) {
+        const box = await page.locator(sel).first().boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(360);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    });
+
     test('the plate picker fits a 360px screen', async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 740 });
       await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: [plateDish(true)], foods: [], weights: [] });
