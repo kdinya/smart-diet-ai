@@ -780,4 +780,24 @@ test.describe('Smoke: composite dish editor ingredients', () => {
     await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
     await expect.poll(() => page.evaluate(() => state.products.find((p) => p.id === 'e-dish').components.map((c) => c.id))).toEqual(['e-beet']);
   });
+
+  test('editing a composite dish in My products shows the whole-dish amount hint at 360px', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    const SALAD = '66666666-6666-4666-8666-666666666666';
+    const salad = { id: SALAD, name: 'Salad', grams: 200, kcal: 410, protein: 32, fat: 5, carbs: 50, components: [{ id: PITA, name: 'Pita', grams: 100, kcal: 250, protein: 8, fat: 1, carbs: 50 }, { id: CHICKEN, name: 'Chicken', grams: 100, kcal: 160, protein: 24, fat: 4, carbs: 0 }] };
+    await openApp(page, { prefs: { ...BASE_PREFS, botMode: 'button', lang: 'en' }, products: [salad, pita, chicken], foods: [], weights: [] });
+    await openView(page, 'products');
+    const item = page.locator(`#products-list .product-item[data-product-id="${SALAD}"]`);
+    await item.locator('.product-toggle-main').first().click();
+    await item.locator('[data-more-product]').click();
+    await expect(item.locator('[data-edit-product]')).toBeVisible();
+    await item.locator('[data-edit-product]').click();
+    await expect(page.locator('#composite-modal')).toHaveClass(/open/);
+    const note = page.locator('#composite-ingredients-note');
+    await expect(note).toBeVisible();
+    await expect(note).toContainText('whole dish (bowl)');
+    const box = await note.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+  });
 });
