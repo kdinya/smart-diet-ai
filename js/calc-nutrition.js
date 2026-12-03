@@ -368,7 +368,8 @@ function buildPlateComponents(components) {
         kcal = roundToTenth(plateNutrient(c, 'kcal') * f),
         protein = roundToTenth(plateNutrient(c, 'protein') * f),
         fat = roundToTenth(plateNutrient(c, 'fat') * f),
-        carbs = roundToTenth(plateNutrient(c, 'carbs') * f);
+        carbs = roundToTenth(plateNutrient(c, 'carbs') * f),
+        keepRef = g <= 0 && ref > 0;
     return {
       id: c.id,
       name: c.name,
@@ -378,11 +379,11 @@ function buildPlateComponents(components) {
       fat,
       carbs,
       enabled: c.enabled !== false,
-      baseGrams: g,
-      baseKcal: kcal,
-      baseProtein: protein,
-      baseFat: fat,
-      baseCarbs: carbs,
+      baseGrams: keepRef ? roundToTenth(ref) : g,
+      baseKcal: keepRef ? roundToTenth(plateNutrient(c, 'kcal')) : kcal,
+      baseProtein: keepRef ? roundToTenth(plateNutrient(c, 'protein')) : protein,
+      baseFat: keepRef ? roundToTenth(plateNutrient(c, 'fat')) : fat,
+      baseCarbs: keepRef ? roundToTenth(plateNutrient(c, 'carbs')) : carbs,
       plate: true
     };
   });
