@@ -6793,3 +6793,6 @@ body.dialog-open .scroll-to-top-btn {
     transition: none !important;
   }
 }
+.is-plate-entry [data-plate-hide] {
+  display: none !important;
+}

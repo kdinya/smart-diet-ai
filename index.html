@@ -39,7 +39,7 @@
         rel="stylesheet"
     /></noscript>
     <script src="./vendor/supabase-js-2.117.3.js"></script>
-    <link rel="stylesheet" href="./css/main.css?v=329" />
+    <link rel="stylesheet" href="./css/main.css?v=330" />
     <link rel="stylesheet" href="./css/responsive.css?v=325" />
     <style id="friends-collapsible-critical">
       .friends-collapsible summary,
@@ -3920,7 +3920,7 @@
               ><select id="food-portions"></select
               ><small class="muted" id="portion-hint"></small>
             </div>
-            <div class="form-row">
+            <div class="form-row" data-plate-hide>
               <div class="field">
                 <label data-i18n="amountG">Amount, g</label
                 ><input
@@ -3947,7 +3947,7 @@
                 />
               </div>
             </div>
-            <div class="form-row">
+            <div class="form-row" data-plate-hide>
               <div class="field">
                 <label for="food-protein" class="field-label-wrap"
                   ><span data-i18n="proteinG">Protein, g</span
@@ -3994,7 +3994,7 @@
                 />
               </div>
             </div>
-            <label class="auto-calc"
+            <label class="auto-calc" data-plate-hide
               ><input type="checkbox" id="food-auto" checked /><span
                 data-i18n="autoCalc"
                 >Recalculate the rest proportionally</span
@@ -4010,6 +4010,15 @@
                 class="muted"
                 data-i18n="componentsPickTitle"
               ></label>
+              <label
+                class="auto-calc plate-mode-label hidden"
+                id="food-plate-label"
+                style="margin: 4px 0 8px"
+                ><input type="checkbox" id="food-plate-mode" /><span
+                  data-i18n="plateModeLabel"
+                  >Plate: count ingredients exactly as entered</span
+                ></label
+              >
               <p
                 class="field-hint companion-portion-note"
                 data-i18n="companionPortionNote"
@@ -4224,6 +4233,11 @@
             ><input type="checkbox" id="composite-verified" /><span
               data-i18n="productVerified"
               >Calories, protein, fat and carbs checked against a source</span
+            ></label
+          ><label class="auto-calc plate-mode-label" style="margin: 0 0 12px"
+            ><input type="checkbox" id="composite-plate" /><span
+              data-i18n="plateModeLabel"
+              >Plate: count ingredients exactly as entered</span
             ></label
           ><button
             type="button"
@@ -4768,7 +4782,7 @@
           />
         </div>
         <div id="pick-meal-pane" class="hidden">
-          <div class="form-row">
+          <div class="form-row" data-plate-hide>
             <div class="field">
               <label data-i18n="portions">Portions</label
               ><select id="pick-portions"></select>
@@ -4786,9 +4800,10 @@
           <p
             class="muted"
             id="pick-hint"
+            data-plate-hide
             style="font-size: 13px; margin: 0 0 12px"
           ></p>
-          <div class="form-row" id="pick-macros-row-kcal" style="margin-bottom: 8px">
+          <div class="form-row" id="pick-macros-row-kcal" data-plate-hide style="margin-bottom: 8px">
             <div class="field">
               <label for="pick-kcal" class="field-label-wrap"
                 ><span data-i18n="caloriesKcal">Calories, kcal</span></label
@@ -4800,7 +4815,7 @@
               />
             </div>
           </div>
-          <div class="form-row" id="pick-macros-row-macros" style="margin-bottom: 12px">
+          <div class="form-row" id="pick-macros-row-macros" data-plate-hide style="margin-bottom: 12px">
             <div class="field">
               <label for="pick-protein" class="field-label-wrap"
                 ><span data-i18n="proteinG">Protein, g</span></label
@@ -4842,8 +4857,17 @@
           </div>
           <div class="field hidden" id="pick-components-field">
             <label id="pick-components-title" class="muted"></label>
+            <label
+              class="auto-calc plate-mode-label"
+              style="margin: 4px 0 8px"
+              ><input type="checkbox" id="pick-plate-mode" /><span
+                data-i18n="plateModeLabel"
+                >Plate: count ingredients exactly as entered</span
+              ></label
+            >
             <p
               class="field-hint companion-portion-note"
+              id="pick-components-note"
               data-i18n="companionPortionNote"
               style="
                 margin: 4px 0 10px;
@@ -5646,7 +5670,7 @@
         askHistory = [],
         analysisToken = 0,
         onboardingTouched = false;
-      const APP_VERSION = "2026.12.1";
+      const APP_VERSION = "2026.12.2";
       const APP_RELEASES = [
         {
           version: "2026.10.0",
@@ -6343,6 +6367,32 @@
               "У згорнутих складниках грами показано перед калоріями, а підсумок має одну рамку.",
               "Пропозиція оновлених калорій та макросів при новому меншому зважуванні з автоперерахунком БЖВ при введенні калорій.",
               "Підказки щодо кількості показуються і під час редагування продуктів із додатками та складних страв.",
+            ],
+          },
+        },
+        {
+          version: "2026.12.2",
+          date: "2026-12-03",
+          description: {
+            en: "Plate mode for composite dishes and simpler adding by grams or calories.",
+            uk: "Режим «Тарілка» для складних страв і простіше додавання за грамами чи калоріями.",
+          },
+          added: {
+            en: [
+              "Plate mode for composite dishes: ingredients count exactly in the grams you enter, without portions or proportions. It can be set in the dish or when adding it to a meal.",
+            ],
+            uk: [
+              "Режим «Тарілка» для складних страв: інгредієнти рахуються рівно в тих грамах, які ти ввів, без порцій і пропорцій. Його можна ввімкнути у страві або під час додавання в прийом їжі.",
+            ],
+          },
+          improved: {
+            en: [
+              "Composite dishes are added and edited by eaten grams or calories, without a portions field.",
+              "Improved minor interface details.",
+            ],
+            uk: [
+              "Складні страви додаються й редагуються за з’їденими грамами або калоріями, без поля порцій.",
+              "Покращено дрібні деталі інтерфейсу.",
             ],
           },
         },
@@ -7681,6 +7731,7 @@
               fat,
               carbs,
               enabled: c.enabled !== false,
+              ...(c.plate === true ? { plate: true } : {}),
             };
           })
           .filter(
@@ -7732,6 +7783,7 @@
               ? { baseGrams: +c.baseGrams }
               : {}),
             ...(c.isBase || c.id === "__base__" ? { isBase: true } : {}),
+            ...(c.plate === true ? { plate: true } : {}),
           }))
           .filter((c) => c.grams > 0);
       }
@@ -7803,7 +7855,7 @@
       }
       function compositeProductBadge(p) {
         return productComponents(p).length
-          ? `<svg class="product-is-composite" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="${t("compositeProductBadge")}" title="${t("compositeProductBadge")}"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1" fill="currentColor"/><path d="M11 8h5M7 12h2m2 0h5M7 16h2m2 0h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
+          ? `<svg class="product-is-composite" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="${t("compositeProductBadge")}" title="${t("compositeProductBadge")}"><path d="M2 14h20c0 3.4-4.5 5.8-10 5.8S2 17.4 2 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.6" cy="11" r="2.3" fill="currentColor"/><circle cx="12.3" cy="9.6" r="2.8" fill="currentColor"/><path d="M15.3 12c.1-3.3 2.1-5.5 5.4-6.1-.1 3.3-2.1 5.6-5.4 6.1z" fill="currentColor"/></svg>`
           : "";
       }
       function openProductTypeModal() {
@@ -7830,6 +7882,10 @@
         );
         $("#composite-name").value = p ? p.name : "";
         $("#composite-verified").checked = !!(p && p.verified);
+        $("#composite-plate").checked = isPlateComponents(
+          currentCompositeIngredients,
+        );
+        syncCompositePlateNote();
         let hasNote = Boolean(p && typeof p.note === "string" && p.note.trim());
         $("#composite-note-input").value =
           p && typeof p.note === "string" ? p.note : "";
@@ -7844,6 +7900,18 @@
         updateCompositeSummary();
         $("#composite-modal").classList.add("open");
         updateScrollLock();
+      }
+      function setPlateNote(el, plate) {
+        if (!el) return;
+        let key = plate ? "plateNote" : "companionPortionNote";
+        el.dataset.i18n = key;
+        el.textContent = t(key);
+      }
+      function syncCompositePlateNote() {
+        setPlateNote(
+          $("#composite-ingredients-note"),
+          $("#composite-plate").checked,
+        );
       }
       function closeCompositeModal() {
         isEditingCatalogComposite = false;
@@ -8534,6 +8602,7 @@
         openCompositeModal(null);
       };
       $("#composite-modal-close").onclick = closeCompositeModal;
+      $("#composite-plate").addEventListener("change", syncCompositePlateNote);
       $("#author-support-open").onclick = () => {
         $("#author-support-modal").classList.add("open");
         updateScrollLock();
@@ -8631,7 +8700,8 @@
           tf += +c.fat || 0;
           tc += +c.carbs || 0;
         });
-        let noteVal = $("#composite-note-input").value.trim().slice(0, 2000);
+        let noteVal = $("#composite-note-input").value.trim().slice(0, 2000),
+          plate = $("#composite-plate").checked;
         if (isEditingCatalogComposite && editingCatalogCompositeId) {
           let updated = {
             name,
@@ -8651,6 +8721,7 @@
               fat: c.fat,
               carbs: c.carbs,
               enabled: c.enabled !== false,
+              ...(plate ? { plate: true } : {}),
             })),
             updated_at: new Date().toISOString(),
           };
@@ -8712,6 +8783,7 @@
             fat: c.fat,
             carbs: c.carbs,
             enabled: c.enabled !== false,
+            ...(plate ? { plate: true } : {}),
           })),
         };
         await putProduct(item);
@@ -8797,7 +8869,44 @@
       let pickProductSource = null,
         pickActiveComponents = [],
         pickComponentGrams = new Map(),
-        pickComponentEnabled = new Map();
+        pickComponentEnabled = new Map(),
+        pickPlateMode = false;
+      function pickIsCompositeDish() {
+        return Boolean(
+          pickProductSource &&
+            productComponents(pickProductSource).length &&
+            !productCompanions(pickProductSource).length,
+        );
+      }
+      function pickIsPlate() {
+        return pickPlateMode && pickIsCompositeDish();
+      }
+      function pickPlateTotalHtml(tot) {
+        let r = (v) => Math.round((+v || 0) * 10) / 10;
+        return `<div class="companion-summary food-total-card" data-pick-plate-total><span class="companion-summary-label">${t("plateTotalLabel")}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+tot.kcal || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(tot.grams)} ${t("g")} · ${t("proteinShort")} ${r(tot.protein)} · ${t("fatShort")} ${r(tot.fat)} · ${t("carbsShort")} ${r(tot.carbs)} ${t("g")}</span></div>`;
+      }
+      function updatePickPlateCalc() {
+        let tot = calcPlateTotals(getPickActiveComps());
+        $("#pick-grams").value = calcFmt("grams", tot.grams);
+        updatePickNutrientFields(tot);
+        let el = document.querySelector(
+          "#pick-components-list [data-pick-plate-total]",
+        );
+        if (el) el.outerHTML = pickPlateTotalHtml(tot);
+      }
+      function rescalePickComponent(c, g) {
+        let ref = +c.baseGrams > 0 ? +c.baseGrams : +c.grams || 0,
+          f = ref > 0 ? g / ref : 1,
+          r = (v) => Math.round(v * 100) / 100;
+        ["kcal", "protein", "fat", "carbs"].forEach((k) => {
+          let bk = "base" + k[0].toUpperCase() + k.slice(1),
+            v = Number.isFinite(+c[bk]) && c[bk] != null ? +c[bk] : +c[k] || 0;
+          c[bk] = r(v * f);
+          c[k] = c[bk];
+        });
+        c.grams = g;
+        c.baseGrams = g;
+      }
       function componentMacroText(c, g) {
         let baseG = +c.baseGrams > 0 ? +c.baseGrams : (+c.grams || 0),
           f = baseG > 0 ? g / baseG : 1,
@@ -8854,9 +8963,14 @@
         $("#pick-components-field").classList.toggle("hidden", !comps.length);
         if (!comps.length) {
           $("#pick-components-list").innerHTML = "";
+          $("#pick-meal-pane").classList.remove("is-plate-entry");
           return;
         }
         $("#pick-components-title").textContent = t("componentsPickTitle");
+        let plate = pickIsPlate();
+        $("#pick-plate-mode").checked = plate;
+        $("#pick-meal-pane").classList.toggle("is-plate-entry", plate);
+        setPlateNote($("#pick-components-note"), plate);
         let itemsHtml = comps
           .map((c) => {
             let g = pickComponentGrams.has(c.id)
@@ -8871,7 +8985,11 @@
           })
           .join("");
         let addBtnHtml = `<button type="button" class="btn small secondary" id="pick-component-add" style="width:100%;margin-top:8px">${t("addComponent")}</button>`;
-        $("#pick-components-list").innerHTML = itemsHtml + addBtnHtml;
+        $("#pick-components-list").innerHTML =
+          itemsHtml +
+          addBtnHtml +
+          (plate ? pickPlateTotalHtml(calcPlateTotals(getPickActiveComps())) : "");
+        if (plate) updatePickPlateCalc();
       }
       $("#pick-components-list").addEventListener("click", (e) => {
         if (onCompanionToggleClick(e)) return;
@@ -8885,12 +9003,16 @@
           g = +e.target.value;
         if (!c || !(g >= 0 && g <= 9999999)) return;
         pickComponentGrams.set(id, g);
-        c.grams = g;
-        c.baseGrams = g;
+        if (g > 0) rescalePickComponent(c, g);
         let card = e.target.closest("[data-component-item]");
         if (card) {
           let macroEl = card.querySelector("[data-component-macros]");
           if (macroEl) macroEl.innerHTML = componentMacroText(c, g);
+        }
+        if (pickIsPlate()) {
+          updatePickPlateCalc();
+          pickHint();
+          return;
         }
         let isCompDish = Boolean(
           pickProductSource &&
@@ -8917,6 +9039,11 @@
           let input = card.querySelector("[data-component-grams]");
           if (input) input.disabled = !enabled;
         }
+        if (pickIsPlate()) {
+          updatePickPlateCalc();
+          pickHint();
+          return;
+        }
         let isCompDish = Boolean(
           pickProductSource &&
             productComponents(pickProductSource).length &&
@@ -8930,6 +9057,34 @@
           updatePickNutrientFields(nutrients);
         }
         pickHint();
+      });
+      $("#pick-plate-mode").addEventListener("change", (e) => {
+        pickPlateMode = e.target.checked;
+        renderPickComponents();
+        if (pickPlateMode) return;
+        let bowl = calcPlateTotals(getPickActiveComps()).grams,
+          base = pickPortionBase(pickProductSource);
+        pickN = base > 0 && bowl > 0 ? Math.round((bowl / base) * 100) / 100 : 1;
+        $("#pick-grams").value = calcFmt("grams", bowl);
+        updatePickNutrientFields(
+          calcCompositeNutrients(getPickActiveComps(), bowl),
+        );
+        pickHint();
+      });
+      $("#pick-kcal").addEventListener("input", () => {
+        if (!pickIsCompositeDish() || pickIsPlate()) return;
+        let kcal = +$("#pick-kcal").value,
+          comps = getPickActiveComps(),
+          per = calcCompositeNutrients(comps, 1000);
+        if (!(kcal > 0) || !(per.kcal > 0)) return;
+        let g = Math.round((kcal / per.kcal) * 1000 * 10) / 10,
+          base = pickPortionBase(pickProductSource),
+          n = calcCompositeNutrients(comps, g);
+        $("#pick-grams").value = calcFmt("grams", g);
+        if (base > 0) pickN = Math.round((g / base) * 100) / 100;
+        $("#pick-protein").value = calcFmt("protein", n.protein);
+        $("#pick-fat").value = calcFmt("fat", n.fat);
+        $("#pick-carbs").value = calcFmt("carbs", n.carbs);
       });
       $("#pick-components-list").addEventListener("click", (e) => {
         let btn = e.target.closest("#pick-component-add");
@@ -8970,9 +9125,61 @@
       });
       let foodComponents = [],
         foodComponentGrams = new Map(),
-        foodComponentEnabled = new Map();
+        foodComponentEnabled = new Map(),
+        foodPlateMode = false;
       function foodEntryHasBase() {
         return foodComponents.some((c) => c.isBase || c.id === "__base__");
+      }
+      function isFoodPlateEntry() {
+        return (
+          foodPlateMode &&
+          modalMode === "food" &&
+          foodComponents.length > 0 &&
+          !foodEntryHasBase()
+        );
+      }
+      function foodPlateSources() {
+        return foodComponents.map((c) => ({
+          ...c,
+          grams: foodComponentGrams.has(c.id)
+            ? foodComponentGrams.get(c.id)
+            : c.grams,
+          enabled: foodComponentEnabled.has(c.id)
+            ? foodComponentEnabled.get(c.id)
+            : c.enabled !== false,
+        }));
+      }
+      function updateFoodPlateCalc() {
+        let tot = calcPlateTotals(foodPlateSources());
+        $("#food-grams").value = calcFmt("grams", tot.grams);
+        $("#food-kcal").value = calcFmt("kcal", tot.kcal);
+        $("#food-protein").value = calcFmt("protein", tot.protein);
+        $("#food-fat").value = calcFmt("fat", tot.fat);
+        $("#food-carbs").value = calcFmt("carbs", tot.carbs);
+        refreshFoodMainTotal();
+        calcSnapshot();
+      }
+      function updateFoodCompositeCalc(targetG) {
+        let nutrients = calcCompositeNutrients(
+          buildPlateComponents(foodPlateSources()),
+          targetG,
+        );
+        $("#food-grams").value = calcFmt("grams", nutrients.grams);
+        $("#food-kcal").value = calcFmt("kcal", nutrients.kcal);
+        $("#food-protein").value = calcFmt("protein", nutrients.protein);
+        $("#food-fat").value = calcFmt("fat", nutrients.fat);
+        $("#food-carbs").value = calcFmt("carbs", nutrients.carbs);
+        calcSnapshot();
+      }
+      function syncFoodPlateUi() {
+        let composite =
+            modalMode === "food" &&
+            foodComponents.length > 0 &&
+            !foodEntryHasBase(),
+          plate = composite && foodPlateMode;
+        $("#food-plate-label")?.classList.toggle("hidden", !composite);
+        if ($("#food-plate-mode")) $("#food-plate-mode").checked = plate;
+        $("#food-form")?.classList.toggle("is-plate-entry", plate);
       }
       function foodComponentItems() {
         return foodComponents.map((c) => {
@@ -9031,7 +9238,7 @@
       }
       function foodTotalBlockHtml() {
         let r = (v) => Math.round(v * 10) / 10;
-        return `<div class="companion-summary food-total-card" data-food-total><span class="companion-summary-label">${t("entryTotalLabel")}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+$("#food-kcal").value || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(+$("#food-grams").value || 0)} ${t("g")} · ${t("proteinShort")} ${r(+$("#food-protein").value || 0)} · ${t("fatShort")} ${r(+$("#food-fat").value || 0)} · ${t("carbsShort")} ${r(+$("#food-carbs").value || 0)} ${t("g")}</span></div>`;
+        return `<div class="companion-summary food-total-card" data-food-total><span class="companion-summary-label">${t(isFoodPlateEntry() ? "plateTotalLabel" : "entryTotalLabel")}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+$("#food-kcal").value || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(+$("#food-grams").value || 0)} ${t("g")} · ${t("proteinShort")} ${r(+$("#food-protein").value || 0)} · ${t("fatShort")} ${r(+$("#food-fat").value || 0)} · ${t("carbsShort")} ${r(+$("#food-carbs").value || 0)} ${t("g")}</span></div>`;
       }
       function refreshFoodMainTotal() {
         let m = document.querySelector(
@@ -9046,6 +9253,7 @@
       function renderFoodComponents() {
         let el = $("#food-components-field");
         if (!el) return;
+        syncFoodPlateUi();
         if (!foodComponents.length || modalMode !== "food") {
           el.classList.add("hidden");
           $("#food-components-list").innerHTML = "";
@@ -9068,7 +9276,11 @@
         );
         let noteEl = el.querySelector(".companion-portion-note");
         if (noteEl) {
-          let nk = hasBase ? "companionFixedNote" : "companionPortionNote";
+          let nk = hasBase
+            ? "companionFixedNote"
+            : foodPlateMode
+              ? "plateNote"
+              : "companionPortionNote";
           noteEl.dataset.i18n = nk;
           noteEl.textContent = t(nk);
         }
@@ -9106,7 +9318,7 @@
           (hasBase ? foodMainBlockHtml() : "") +
           itemsHtml +
           addBtnHtml +
-          (hasBase ? foodTotalBlockHtml() : "");
+          (hasBase || isFoodPlateEntry() ? foodTotalBlockHtml() : "");
         $("#food-components-list")
           .querySelectorAll("select.companion-select")
           .forEach(enhanceSelect);
@@ -9143,6 +9355,10 @@
             let u = foodAddonUnit(c);
             fillPortionSelect(ps, g > 0 ? Math.round((g / u) * 100) / 100 : 1);
           }
+        }
+        if (isFoodPlateEntry()) {
+          updateFoodPlateCalc();
+          return;
         }
         let isCompEntry = modalMode === "food" && foodComponents.length && !foodEntryHasBase() && !editingFoodId;
         if (isCompEntry) {
@@ -9202,6 +9418,10 @@
             ps.closest(".dd")?._sync?.();
           }
         }
+        if (isFoodPlateEntry()) {
+          updateFoodPlateCalc();
+          return;
+        }
         let isCompEntry = modalMode === "food" && foodComponents.length && !foodEntryHasBase() && !editingFoodId;
         if (isCompEntry) {
           let base = portionBase();
@@ -9248,7 +9468,8 @@
             foodComponentGrams.set(newComp.id, newComp.grams);
             foodComponentEnabled.set(newComp.id, true);
             renderFoodComponents();
-            updateFoodComponentsCalc();
+            if (isFoodPlateEntry()) updateFoodPlateCalc();
+            else updateFoodComponentsCalc();
             closePick();
           },
           (foodComponents || []).map((c) => {
@@ -9258,6 +9479,17 @@
             return match ? match.id : null;
           }),
         );
+      });
+      $("#food-plate-mode").addEventListener("change", (e) => {
+        foodPlateMode = e.target.checked;
+        renderFoodComponents();
+        if (foodPlateMode) {
+          updateFoodPlateCalc();
+          return;
+        }
+        let bowl = calcPlateTotals(foodPlateSources()).grams;
+        modalFoodPortions = 1;
+        updateFoodCompositeCalc(bowl);
       });
       function putProduct(item, deferSync = false) {
         let previousProducts = state.products,
@@ -11103,9 +11335,23 @@
         return 0;
       };
       function syncPortions(forceVal = null) {
-        let base = modalMode === "food" ? portionBase() : 0;
-        $("#portion-field").classList.toggle("hidden", !base);
+        let base = modalMode === "food" ? portionBase() : 0,
+          composite =
+            modalMode === "food" &&
+            foodComponents.length > 0 &&
+            !foodEntryHasBase();
+        $("#portion-field").classList.toggle("hidden", !base || composite);
         if (!base) return;
+        if (composite) {
+          let g = +$("#food-grams").value;
+          modalFoodPortions =
+            forceVal != null && forceVal > 0
+              ? forceVal
+              : g > 0
+                ? Math.round((g / base) * 100) / 100
+                : 1;
+          return;
+        }
         if (forceVal != null) {
           fillPortionSelect($("#food-portions"), forceVal);
         } else {
@@ -11156,15 +11402,18 @@
             foodComponentEnabled = new Map(
               foodComponents.map((c) => [c.id, c.enabled !== false]),
             );
+            foodPlateMode = isPlateComponents(comps);
             renderFoodComponents();
           } else if (!editingFoodId) {
             foodComponents = [];
             foodComponentGrams = new Map();
             foodComponentEnabled = new Map();
+            foodPlateMode = false;
             renderFoodComponents();
           }
         }
         syncPortions();
+        if (isFoodPlateEntry()) updateFoodPlateCalc();
       }
       function prefillFromProduct() {
         if (modalMode !== "food" || editingFoodId) return;
@@ -11192,6 +11441,7 @@
         }),
       );
       $("#food-grams").addEventListener("input", () => {
+        if (isFoodPlateEntry()) return;
         let isCompEntry = modalMode === "food" && foodComponents.length && !foodEntryHasBase();
         if (isCompEntry) {
           let base = portionBase();
@@ -11351,6 +11601,10 @@
       function pickHint() {
         let p = pickProduct;
         if (!p) return;
+        if (pickIsCompositeDish()) {
+          $("#pick-hint").textContent = "";
+          return;
+        }
         let base = +p.grams || 0,
           n = pickN,
           txt =
@@ -11384,6 +11638,7 @@
           let nutrients = scaleNutrients(pickProductSource, base, targetG);
           updatePickNutrientFields(nutrients);
         }
+        if (pickIsPlate()) updatePickPlateCalc();
         pickHint();
       }
       function openMealPicker(p) {
@@ -11398,6 +11653,7 @@
         pickComponentEnabled = new Map(
           pickActiveComponents.map((c) => [c.id, c.enabled !== false]),
         );
+        pickPlateMode = isPlateComponents(pickActiveComponents);
         pickProduct = compositePickProduct(p);
         pickMode = "food";
         pickExcludeIds = new Set();
@@ -11429,7 +11685,7 @@
         let isCompDish = Boolean(p && productComponents(p).length && !productCompanions(p).length);
         $("#pick-portions")
           .closest(".field")
-          .classList.remove("hidden");
+          .classList.toggle("hidden", isCompDish);
         $("#pick-grams")
           .closest(".field")
           .classList.remove("hidden");
@@ -11712,6 +11968,7 @@
         $("#weight-form").classList.toggle("hidden", food);
         if (!food) syncWeightCycleControl(true);
         if (food) {
+          foodPlateMode = false;
           if (foodToEdit) {
             editingFoodId = foodToEdit.id;
             $("#modal-title").textContent = t("editMealTitle");
@@ -11735,8 +11992,9 @@
               let entryHasBase = comps.some(
                 (x) => x.isBase || x.id === "__base__",
               );
+              foodPlateMode = !entryHasBase && isPlateComponents(comps);
               if (!entryHasBase) {
-                $("#portion-field").classList.remove("hidden");
+                $("#portion-field").classList.add("hidden");
                 foodComponents = comps.map((c) => {
                   let bowlG = +c.baseGrams > 0 ? +c.baseGrams : (+c.bowlGrams > 0 ? +c.bowlGrams : (+c.grams || 0));
                   let bK = Number.isFinite(+c.baseKcal) ? +c.baseKcal : (+c.kcal || 0);
@@ -17473,6 +17731,7 @@
         setPickPortions(+$("#pick-portions").value || 1),
       );
       $("#pick-grams").addEventListener("input", () => {
+        if (pickIsPlate()) return;
         let base = pickPortionBase(pickProductSource),
           g = +$("#pick-grams").value;
         if (base > 0 && g > 0) {
@@ -17544,18 +17803,35 @@
           let targetG = +$("#pick-grams").value || (base * n);
           let scaledComps = scaleCompositeComponents(currentComps, targetG);
           let nutrients = calcCompositeNutrients(currentComps, targetG);
-          let main = await addFood({
-            name: p.name,
-            meal: pickMeal,
-            grams: targetG,
-            kcal: Math.round(+$("#pick-kcal")?.value || nutrients.kcal),
-            protein: Math.round((+$("#pick-protein")?.value || nutrients.protein) * 10) / 10,
-            fat: Math.round((+$("#pick-fat")?.value || nutrients.fat) * 10) / 10,
-            carbs: Math.round((+$("#pick-carbs")?.value || nutrients.carbs) * 10) / 10,
-            date: dStr,
-            portions: n,
-            components: scaledComps,
-          });
+          let plateComps = pickPlateMode ? buildPlateComponents(currentComps) : null,
+            plateTot = plateComps ? calcPlateTotals(plateComps) : null;
+          let main = await addFood(
+            plateTot
+              ? {
+                  name: p.name,
+                  meal: pickMeal,
+                  grams: plateTot.grams,
+                  kcal: plateTot.kcal,
+                  protein: plateTot.protein,
+                  fat: plateTot.fat,
+                  carbs: plateTot.carbs,
+                  date: dStr,
+                  portions: 1,
+                  components: plateComps,
+                }
+              : {
+                  name: p.name,
+                  meal: pickMeal,
+                  grams: targetG,
+                  kcal: Math.round(+$("#pick-kcal")?.value || nutrients.kcal),
+                  protein: Math.round((+$("#pick-protein")?.value || nutrients.protein) * 10) / 10,
+                  fat: Math.round((+$("#pick-fat")?.value || nutrients.fat) * 10) / 10,
+                  carbs: Math.round((+$("#pick-carbs")?.value || nutrients.carbs) * 10) / 10,
+                  date: dStr,
+                  portions: n,
+                  components: scaledComps,
+                },
+          );
           if (!main) return;
           closePick();
           toast(
@@ -17832,6 +18108,14 @@
               : previous.components
                 ? previous.components
                 : null;
+            if (isFoodPlateEntry()) {
+              savedComponents = buildPlateComponents(foodPlateSources());
+              let plateTot = calcPlateTotals(savedComponents);
+              ["grams", "kcal", "protein", "fat", "carbs"].forEach(
+                (k) => (data[k] = plateTot[k]),
+              );
+              portions = 1;
+            }
             let entryUpdate = {
               ...previous,
               name: data.name,
@@ -17910,6 +18194,14 @@
                     false,
                   )
             : null;
+          if (isFoodPlateEntry()) {
+            savedComponents = buildPlateComponents(foodPlateSources());
+            let plateTot = calcPlateTotals(savedComponents);
+            ["grams", "kcal", "protein", "fat", "carbs"].forEach(
+              (k) => (data[k] = plateTot[k]),
+            );
+            modalFoodPortions = 1;
+          }
           let p = findProduct(data.name),
             addons = p ? productCompanions(p) : [];
           if (!savedComponents && addons.length) {

@@ -534,3 +534,39 @@ test('composite normalization keeps scaling every ingredient with the portions',
   assert.deepEqual(out.map(c => c.grams), [120, 40]);
   assert.deepEqual(out.map(c => c.portion), [2, 2]);
 });
+
+test('a plate counts every enabled ingredient exactly as entered', () => {
+  const plate = [
+    { id: 'a', name: 'Buckwheat', grams: 150, baseGrams: 100, baseKcal: 110, baseProtein: 4.2, baseFat: 1.1, baseCarbs: 21.3, enabled: true, plate: true },
+    { id: 'b', name: 'Chicken', grams: 120, kcal: 192, protein: 28.8, fat: 4.8, carbs: 0, enabled: true, plate: true },
+    { id: 'c', name: 'Sauce', grams: 30, kcal: 90, protein: 0, fat: 9, carbs: 2, enabled: false, plate: true },
+  ];
+  assert.equal(calc.isPlateComponents(plate), true);
+  const built = calc.buildPlateComponents(plate);
+  assert.deepEqual(built.map(c => c.grams), [150, 120, 30]);
+  assert.deepEqual(built.map(c => c.kcal), [165, 192, 90]);
+  assert.ok(built.every(c => c.plate === true && c.baseGrams === c.grams));
+  assert.deepEqual(calc.calcPlateTotals(plate), { grams: 270, kcal: 357, protein: 35.1, fat: 6.5, carbs: 32 });
+});
+
+test('changing one plate ingredient changes only that ingredient', () => {
+  const plate = [
+    { id: 'a', name: 'Rice', grams: 100, kcal: 130, protein: 2.7, fat: 0.3, carbs: 28, enabled: true },
+    { id: 'b', name: 'Cucumber', grams: 100, kcal: 15, protein: 0.7, fat: 0.1, carbs: 3.6, enabled: true },
+  ];
+  const before = calc.buildPlateComponents(plate);
+  const after = calc.buildPlateComponents([{ ...plate[0], grams: 200, baseGrams: 100 }, plate[1]]);
+  assert.equal(after[0].kcal, 260);
+  assert.deepEqual(after[1], before[1]);
+  assert.equal(calc.calcPlateTotals([{ ...plate[0], grams: 200, baseGrams: 100 }, plate[1]]).grams, 300);
+});
+
+test('the plate flag can be set and removed without touching ingredient values', () => {
+  const comps = [{ id: 'a', name: 'Oats', grams: 60, kcal: 230, enabled: true }];
+  const marked = calc.withPlateFlag(comps, true);
+  assert.equal(calc.isPlateComponents(marked), true);
+  const cleared = calc.withPlateFlag(marked, false);
+  assert.equal(calc.isPlateComponents(cleared), false);
+  assert.deepEqual(cleared, comps);
+  assert.equal(calc.isPlateComponents(comps), false);
+});

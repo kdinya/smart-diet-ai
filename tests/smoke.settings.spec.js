@@ -26,8 +26,8 @@ test.describe('Smoke: app version', () => {
       latest: APP_RELEASES[APP_RELEASES.length - 1],
     }));
     expect(release.newestFirst[0]).toBe(release.version);
-    expect(release.latest.description.en).toBe('Scroll-to-top button, tidier Friends settings, and quicker meal actions.');
-    expect(release.latest.description.uk).toBe('Кнопка переходу вгору, впорядковані налаштування друзів і швидші дії з прийомами їжі.');
+    expect(release.latest.description.en).toBe('Plate mode for composite dishes and simpler adding by grams or calories.');
+    expect(release.latest.description.uk).toBe('Режим «Тарілка» для складних страв і простіше додавання за грамами чи калоріями.');
     const notes = await page.evaluate(() => APP_RELEASES.map((item) => ({
       version: item.version,
       description: item.description,
