@@ -339,6 +339,72 @@ function calcPortionsFromTotalGrams(totalGrams, addonsGrams, portionGrams) {
   return Math.round((Math.max(0, +totalGrams - (+addonsGrams || 0)) / per) * 100) / 100;
 }
 
+// --- Plate: a dish whose ingredients count exactly as entered ---
+// No portions and no proportional scaling: every enabled ingredient adds its own
+// amount, and changing one ingredient changes only that ingredient.
+function isPlateComponents(components) {
+  return (components || []).some(c => c && c.plate === true);
+}
+
+function withPlateFlag(components, plate) {
+  return (components || []).map(c => {
+    let copy = { ...c };
+    delete copy.plate;
+    return plate ? { ...copy, plate: true } : copy;
+  });
+}
+
+function plateNutrient(c, key) {
+  let baseKey = 'base' + key[0].toUpperCase() + key.slice(1),
+      b = c[baseKey];
+  return b != null && Number.isFinite(+b) ? +b : (+c[key] || 0);
+}
+
+function buildPlateComponents(components) {
+  return (components || []).map(c => {
+    let g = roundToTenth(Math.max(0, +c.grams || 0)),
+        ref = +c.baseGrams > 0 ? +c.baseGrams : (+c.grams || 0),
+        f = ref > 0 ? g / ref : 1,
+        kcal = roundToTenth(plateNutrient(c, 'kcal') * f),
+        protein = roundToTenth(plateNutrient(c, 'protein') * f),
+        fat = roundToTenth(plateNutrient(c, 'fat') * f),
+        carbs = roundToTenth(plateNutrient(c, 'carbs') * f);
+    return {
+      id: c.id,
+      name: c.name,
+      grams: g,
+      kcal,
+      protein,
+      fat,
+      carbs,
+      enabled: c.enabled !== false,
+      baseGrams: g,
+      baseKcal: kcal,
+      baseProtein: protein,
+      baseFat: fat,
+      baseCarbs: carbs,
+      plate: true
+    };
+  });
+}
+
+function calcPlateTotals(components) {
+  let total = { grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 };
+  buildPlateComponents(components).forEach(c => {
+    if (!c.enabled) return;
+    ['grams', 'kcal', 'protein', 'fat', 'carbs'].forEach(k => {
+      total[k] += c[k];
+    });
+  });
+  return {
+    grams: roundToTenth(total.grams),
+    kcal: Math.round(total.kcal),
+    protein: roundToTenth(total.protein),
+    fat: roundToTenth(total.fat),
+    carbs: roundToTenth(total.carbs)
+  };
+}
+
 function scaleNutrients(nutrients, baseGrams, targetGrams) {
   let base = +baseGrams > 0 ? +baseGrams : 100,
       target = +targetGrams >= 0 ? +targetGrams : base,
@@ -397,6 +463,10 @@ if (typeof window !== 'undefined') {
   window.buildEntryComponentsForSave = buildEntryComponentsForSave;
   window.addonComponentFromEntry = addonComponentFromEntry;
   window.calcPortionsFromTotalGrams = calcPortionsFromTotalGrams;
+  window.isPlateComponents = isPlateComponents;
+  window.withPlateFlag = withPlateFlag;
+  window.buildPlateComponents = buildPlateComponents;
+  window.calcPlateTotals = calcPlateTotals;
   window.scaleNutrients = scaleNutrients;
   window.scaleComponentGrams = scaleComponentGrams;
   window.planFloor = planFloor;
@@ -423,6 +493,10 @@ if (typeof module !== 'undefined' && module.exports) {
     buildEntryComponentsForSave,
     addonComponentFromEntry,
     calcPortionsFromTotalGrams,
+    isPlateComponents,
+    withPlateFlag,
+    buildPlateComponents,
+    calcPlateTotals,
     scaleNutrients,
     scaleComponentGrams,
     planFloor,
