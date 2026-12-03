@@ -985,4 +985,25 @@ test.describe('Smoke: product add-ons', () => {
     await page.click('#modal-close');
   });
 
+
+  test('editing a product with add-ons in My products always shows the add-on amount hint at 360px', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 50 }] };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [coffee, milk], foods: [], weights: [] });
+    await openView(page, 'products');
+    const item = page.locator(`#products-list .product-item[data-product-id="${COFFEE}"]`);
+    await item.locator('.product-toggle-main').first().click();
+    if (!(await item.locator('[data-edit-product]').isVisible())) await item.locator('[data-more-product]').click();
+    await item.locator('[data-edit-product]').click();
+    await expect(page.locator('#modal')).toHaveClass(/open/);
+    const note = page.locator('#product-companions-note');
+    await expect(note).toBeVisible();
+    await expect(note).toContainText('do not depend on the number of portions');
+    const box = await note.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    await page.click('#modal-close');
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Coffee')));
+    await expect(page.locator('#pick-companions-field .companion-portion-note')).toContainText('do not depend on the number of portions');
+  });
 });

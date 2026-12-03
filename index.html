@@ -4269,6 +4269,21 @@
             <label data-i18n="componentsListLabel"
               >Ingredients in this dish</label
             >
+            <p
+              class="field-hint companion-portion-note"
+              id="composite-ingredients-note"
+              data-i18n="companionPortionNote"
+              style="
+                margin: 4px 0 10px;
+                padding: 8px 12px;
+                background: var(--card-bg, #f4f6f2);
+                border-radius: 10px;
+                font-size: 12.5px;
+                line-height: 1.45;
+                color: var(--muted, #617168);
+                border-left: 3px solid var(--accent, #28754f);
+              "
+            ></p>
             <div
               id="composite-ingredients-list"
               class="food-list"
@@ -6320,12 +6335,14 @@
               "Meal add buttons are always visible on Home and in expanded Diary meals.",
               "Collapsed ingredient rows show grams before calories, and the dish summary has one frame.",
               "Prompting updated calories and macros on new lower weigh-ins, with live auto-recalculated macros when editing calories.",
+              "Amount hints are also shown when editing products with add-ons and composite dishes.",
             ],
             uk: [
               "Налаштування друзів впорядковано, а запрошення та вхідні запити згорнуті за замовчуванням.",
               "Кнопки додавання видно завжди на головній і в розгорнутих прийомах щоденника.",
               "У згорнутих складниках грами показано перед калоріями, а підсумок має одну рамку.",
               "Пропозиція оновлених калорій та макросів при новому меншому зважуванні з автоперерахунком БЖВ при введенні калорій.",
+              "Підказки щодо кількості показуються і під час редагування продуктів із додатками та складних страв.",
             ],
           },
         },
@@ -8299,7 +8316,10 @@
         return true;
       }
       function renderProductCompanions() {
-        $("#product-companions-note")?.classList.add("hidden");
+        $("#product-companions-note")?.classList.toggle(
+          "hidden",
+          !editingCompanions.length,
+        );
         companionToggles = new Map(editingCompanions.map((c) => [c.id, true]));
         let label = $("#product-companions-field label");
         label.textContent = t("companionsLabel");
