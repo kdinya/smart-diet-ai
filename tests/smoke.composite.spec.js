@@ -1060,3 +1060,59 @@ test.describe('Smoke: composite dish editor ingredients', () => {
     });
   });
 });
+
+test.describe('Smoke: saving an unchanged diary entry keeps its numbers', () => {
+  const fixture = require('./fixtures/products-baseline.json');
+  const products = fixture.products.map(({ kind, ...p }) => p);
+  const fixtureEntry = (id) => fixture.entries.find((e) => e.id === id);
+  const totals = (comps) => {
+    const on = comps.filter((c) => c.enabled !== false);
+    const sum = (k) => Math.round(on.reduce((s, c) => s + (+c[k] || 0), 0) * 10) / 10;
+    return { grams: sum('grams'), kcal: Math.round(sum('kcal')), protein: sum('protein'), fat: sum('fat'), carbs: sum('carbs') };
+  };
+  const asFood = (id, name, comps, extra = {}) => ({
+    id, name, meal: 'lunch', date: new Date().toLocaleDateString('en-CA'), createdAt: Date.now(),
+    ...totals(comps), components: comps, ...extra,
+  });
+  const NUM_KEYS = ['grams', 'kcal', 'protein', 'fat', 'carbs'];
+  const baseKey = (k) => 'base' + k[0].toUpperCase() + k.slice(1);
+  // Enabled ingredients keep their eaten amounts; a disabled one keeps its full
+  // reference amounts so it can be switched back on later.
+  const componentSnapshot = (c) => c.enabled !== false
+    ? [c.id, true, ...NUM_KEYS.map((k) => +c[k] || 0)]
+    : [c.id, false, ...NUM_KEYS.map((k) => +(c[baseKey(k)] ?? c[k]) || 0)];
+  const snapshot = (f, portions) => ({
+    ...Object.fromEntries(NUM_KEYS.map((k) => [k, +f[k] || 0])),
+    ...(portions ? { portions: +f.portions } : {}),
+    components: (f.components || []).map(componentSnapshot),
+  });
+
+  const salad = products.find((p) => p.id === 'p-salad');
+  const cases = [
+    ['an add-on entry saved by the current version', () => asFood('aaaaaaa0-0000-4000-8000-000000000000', 'Bread with add-ons', fixtureEntry('e-bread-current').components, { portions: 2 })],
+    ['an add-on entry saved before add-ons became absolute', () => asFood('aaaaaaa1-0000-4000-8000-000000000001', 'Bread with add-ons', fixtureEntry('e-bread-legacy').components, { portions: 2 })],
+    ['a plate entry', () => asFood('aaaaaaa2-0000-4000-8000-000000000002', 'Lunch plate', fixtureEntry('e-plate').components)],
+    ['a dish entry with ingredient snapshots', () => asFood('aaaaaaa3-0000-4000-8000-000000000003', 'Salad', [
+      { id: 'i-cucumber', name: 'Cucumber', grams: 105.3, kcal: 15.8, protein: 0.8, fat: 0.1, carbs: 3.2, enabled: true, baseGrams: 300, baseKcal: 45, baseProtein: 2.4, baseFat: 0.3, baseCarbs: 9 },
+      { id: 'i-tomato', name: 'Tomato', grams: 87.7, kcal: 17.5, protein: 0.9, fat: 0.2, carbs: 3.7, enabled: true, baseGrams: 250, baseKcal: 50, baseProtein: 2.5, baseFat: 0.5, baseCarbs: 10.5 },
+      { id: 'i-oil', name: 'Oil', grams: 7, kcal: 63, protein: 0, fat: 7, carbs: 0, enabled: true, baseGrams: 20, baseKcal: 180, baseProtein: 0, baseFat: 20, baseCarbs: 0 },
+      { id: 'i-cheese', name: 'Cheese', grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0, enabled: false, baseGrams: 50, baseKcal: 175, baseProtein: 12, baseFat: 13, baseCarbs: 1 },
+    ], { grams: 200, kcal: 96, protein: 1.7, fat: 7.3, carbs: 6.8 })],
+    ['an older dish entry without ingredient snapshots', () => asFood('aaaaaaa4-0000-4000-8000-000000000004', 'Salad', salad.components.map((c) => ({ ...c })))],
+    ['a simple entry', () => ({ id: 'aaaaaaa5-0000-4000-8000-000000000005', name: 'Apple', meal: 'lunch', date: new Date().toLocaleDateString('en-CA'), createdAt: Date.now(), grams: 150, kcal: 78, protein: 0.5, fat: 0.3, carbs: 21 })],
+  ];
+
+  for (const [title, make] of cases) {
+    test(`${title} is not recounted when saved without changes`, async ({ page }) => {
+      const food = make();
+      await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products, foods: [food], weights: [] });
+      await openView(page, 'diary');
+      await page.locator(`#diary-meals [data-edit-food="${food.id}"]`).click();
+      await expect(page.locator('#modal')).toHaveClass(/open/);
+      await page.click('#food-save');
+      await expect(page.locator('#modal')).not.toHaveClass(/open/);
+      const saved = await page.evaluate((id) => state.foods.find((f) => f.id === id), food.id);
+      expect(snapshot(saved, food.portions)).toEqual(snapshot(food, food.portions));
+    });
+  }
+});
