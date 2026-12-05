@@ -44,6 +44,32 @@ const { chooseProductType, test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PRE
     await expect.poll(() => page.evaluate(() => state.products.find((item) => item.name === 'Verified oats')?.verified)).toBe(false);
   });
 
+  test('proportional recalculation is offered only when editing a saved product', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const oats = { id: 'p-oats-auto', name: 'Oats auto', grams: 100, kcal: 380, protein: 13, fat: 7, carbs: 60 };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [oats], foods: [], weights: [] });
+    await openView(page, 'products');
+
+    await page.click('#product-new');
+    await expect(page.locator('#food-auto-label')).toBeHidden();
+    await page.fill('#food-grams', '100');
+    await page.fill('#food-kcal', '200');
+    await page.fill('#food-protein', '10');
+    await page.fill('#food-grams', '50');
+    await expect(page.locator('#food-kcal')).toHaveValue('200');
+    await expect(page.locator('#food-protein')).toHaveValue('10');
+    await page.locator('#modal-close').click();
+
+    const product = page.locator('#products-list .product-item[data-product-id="p-oats-auto"]');
+    await product.locator('.product-toggle-main').first().click();
+    await product.locator('[data-more-product]').click();
+    await product.locator('[data-edit-product]').click();
+    await expect(page.locator('#food-auto-label')).toBeVisible();
+    await expect(page.locator('#food-auto')).toBeChecked();
+    const box = await page.locator('#food-auto-label').boundingBox();
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+  });
+
   test('creating a product opens the single product editor as a simple product with the type near the top', async ({ page }) => {
     const pita = { id: 'p-pita', name: 'Pita', grams: 100, kcal: 250, protein: 8, fat: 1, carbs: 50 };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [pita], foods: [], weights: [] });

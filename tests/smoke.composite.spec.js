@@ -990,7 +990,7 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await expect(page.locator('#pick-plate-label')).toBeHidden();
     });
 
-    test('the meal entry editor shows date, meal, plate toggle, amounts, note, ingredients and save in order', async ({ page }) => {
+    test('the meal entry editor shows meal, plate toggle, amounts, note, ingredients and save in order', async ({ page }) => {
       const today = new Date().toLocaleDateString('en-CA');
       await openApp(page, {
         prefs: { ...BASE_PREFS, lang: 'en' },
@@ -1006,7 +1006,8 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await page.locator('#diary-meals [data-edit-food]').click();
       await expect(page.locator('#modal')).toHaveClass(/open/);
       await expect(page.locator('#food-plate-mode')).not.toBeChecked();
-      const order = ['#food-date', '#food-meal-buttons', '#food-plate-mode', '#food-grams', '#food-protein', '#food-components-field .companion-portion-note', '#food-components-title', '#food-components-list [data-component-item]', '#food-component-add', '#food-save'];
+      await expect(page.locator('#food-date').locator('xpath=..')).toBeHidden();
+      const order = ['#food-meal-buttons', '#food-plate-mode', '#food-grams', '#food-protein', '#food-components-field .companion-portion-note', '#food-components-title', '#food-components-list [data-component-item]', '#food-component-add', '#food-save'];
       let prev = -1;
       for (const sel of order) {
         await expect(page.locator(sel).first()).toBeVisible();

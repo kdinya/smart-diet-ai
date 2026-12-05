@@ -4029,7 +4029,7 @@
                 />
               </div>
             </div>
-            <label class="auto-calc" data-plate-hide
+            <label class="auto-calc" id="food-auto-label" data-plate-hide
               ><input type="checkbox" id="food-auto" checked /><span
                 data-i18n="autoCalc"
                 >Recalculate the rest proportionally</span
@@ -6310,6 +6310,7 @@
               "The add-to-meal window for a product with add-ons now labels the main part and shows the total of the whole entry with add-ons.",
               "Each product type in My products has its own icon, and the type hints explain each type with an example.",
               "The scroll-to-top button now appears as soon as you scroll up and hides while you scroll down.",
+              "Simplified the windows for creating a product and for adding or editing a meal entry.",
             ],
             uk: [
               "Покращено надійність розрахунків і збереження даних страв, тарілок і продуктів із додатками.",
@@ -6318,6 +6319,7 @@
               "У вікні додавання продукту з додатками тепер підписано основну частину й показано загальний підсумок запису разом із додатками.",
               "Кожен тип продукту в «Моїх продуктах» має свою іконку, а підказки до типів пояснюють їх на прикладах.",
               "Кнопка «вгору» тепер з’являється, щойно починаєш гортати сторінку вгору, і ховається, коли гортаєш униз.",
+              "Спрощено вікна створення продукту, додавання й редагування запису в прийомі їжі.",
             ],
           },
         },
@@ -7890,6 +7892,11 @@
           c.classList.toggle("hidden", !show);
         }
       }
+      function setFoodAutoOption(show, checked) {
+        let label = $("#food-auto-label");
+        if (label) label.classList.toggle("hidden", !show);
+        $("#food-auto").checked = checked;
+      }
       function showFoodFields(context = "manual") {
         let f = $("#food-fields");
         if (f) f.classList.remove("hidden");
@@ -7932,6 +7939,7 @@
         openModal("food");
         modalMode = "ingredient";
         editingIngredientId = ing ? ing.id : null;
+        setFoodAutoOption(true, true);
         showFoodFields("ingredient");
         $("#food-back-choices")?.classList.add("hidden");
         $("#food-save-product-label")?.classList.add("hidden");
@@ -11611,6 +11619,7 @@
         catalogAddonSnap = isCatalog && p ? catalogAddonMap(p) : null;
         openModal("food");
         modalMode = "product";
+        setFoodAutoOption(!!p, !!p);
         showFoodFields("product");
         isEditingCatalogProduct = isCatalog;
         editingCatalogProductId = isCatalog && p ? p.id : null;
@@ -12187,7 +12196,7 @@
         $("#pick-product").classList.remove("hidden");
         $("#food-meal").closest(".field").classList.remove("hidden");
         $("#food-date").closest(".field").classList.remove("hidden");
-        $("#food-auto").checked = true;
+        setFoodAutoOption(false, true);
         $("#food-form").classList.toggle("hidden", !food);
         $("#product-calc-field").classList.add("hidden");
         $("#product-calc-buttons")?.classList.add("hidden");
@@ -12216,7 +12225,7 @@
             $("#food-fat").value = foodToEdit.fat ?? "";
             $("#food-carbs").value = foodToEdit.carbs ?? "";
             $("#food-date").value = foodToEdit.date || targetDate || iso();
-            $("#food-date").closest(".field").classList.remove("hidden");
+            $("#food-date").closest(".field").classList.add("hidden");
             setLabelKey($("#food-save"), "saveChanges");
             calcSnapshot();
             let comps = entryComponents(foodToEdit);

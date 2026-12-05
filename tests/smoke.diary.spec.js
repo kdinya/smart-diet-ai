@@ -602,6 +602,26 @@ test.describe('Smoke: meals, balance layout and weight picker', () => {
     await expect(page.locator('#food-carbs')).toHaveValue('25');
   });
 
+  test('meal entry windows always recalculate proportionally and editing hides the date', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const entry = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', name: 'Rice', meal: 'lunch', grams: 200, kcal: 260, protein: 6, fat: 1, carbs: 56, date: new Date().toLocaleDateString('en-CA'), createdAt: Date.now() };
+    await openApp(page, { prefs: BASE_PREFS, foods: [entry], weights: [] });
+    await openView(page, 'diary');
+
+    await page.locator('#diary-meals [data-edit-food]').first().click();
+    await expect(page.locator('#food-auto-label')).toBeHidden();
+    await expect(page.locator('#food-date').locator('xpath=..')).toBeHidden();
+    await page.fill('#food-grams', '100');
+    await expect(page.locator('#food-kcal')).toHaveValue('130');
+    await page.locator('#food-save').click();
+    await expect.poll(() => page.evaluate(() => state.foods[0])).toMatchObject({ grams: 100, kcal: 130, date: entry.date, meal: 'lunch' });
+
+    await page.locator('#view-diary .toolbar [data-action="add-food"]').click();
+    await page.locator('#food-add-manual').click();
+    await expect(page.locator('#food-auto-label')).toBeHidden();
+    await expect(page.locator('#food-auto')).toBeChecked();
+  });
+
   test('a diary food can be saved to My products, highlighted, and added back', async ({ page }) => {
     const today = new Date().toLocaleDateString('en-CA');
     await openApp(page, {
