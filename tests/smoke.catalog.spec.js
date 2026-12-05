@@ -1,4 +1,4 @@
-const { test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url, userObject, sessionFor, userIdFromRequest, createBackend, mockSupabase, matchesFilters, SOCIAL_TABLES, FRIEND_CODE, areFriends, handleRequestFriend, SHARE_VALUE_KEYS, handleSocial, handleRest, openApp, readStore, openDietitianChat, openView, connectSupabase, signIn, signOut, setupConfirmWatch, autoConfirm, addFood, foodRow, OLD_FOOD, IMPORT_BACKUP, backupFile, EMPTY_STORE, setDisplayName, startUser, startAlice, openAsUser, befriend, addProduct, shareFirstProductWith, shareFirstProductWithMany, AI_STORE, selectDiaryDate } = require('./smoke.helpers');
+const { test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url, userObject, sessionFor, userIdFromRequest, createBackend, mockSupabase, matchesFilters, SOCIAL_TABLES, FRIEND_CODE, areFriends, handleRequestFriend, SHARE_VALUE_KEYS, handleSocial, handleRest, openApp, readStore, openDietitianChat, openView, connectSupabase, signIn, signOut, setupConfirmWatch, autoConfirm, addFood, foodRow, OLD_FOOD, IMPORT_BACKUP, backupFile, EMPTY_STORE, setDisplayName, startUser, startAlice, openAsUser, befriend, addProduct, shareFirstProductWith, shareFirstProductWithMany, AI_STORE, selectDiaryDate, chooseProductType } = require('./smoke.helpers');
 
 test.describe('Smoke: shared product catalog', () => {
   test('toggles between my products and catalog view and updates header and buttons', async ({ page }) => {
@@ -310,9 +310,8 @@ test.describe('Smoke: shared product catalog', () => {
     await card.locator('[data-edit-catalog-product]').click();
     const ingredient = page.locator('#composite-ingredients-list .component-card');
     await expect(ingredient).toHaveCount(1);
-    await ingredient.locator('[data-companion-toggle]').click();
-    await ingredient.locator('[data-composite-ingredient-remove]').click();
-    await expect(ingredient).toHaveCount(0);
+    await chooseProductType(page, 'simple');
+    await expect(page.locator('#food-kcal')).toHaveValue('118');
     await page.locator('#food-save').click();
     await expect(page.locator('.toast-msg').last()).toContainText(await page.evaluate(() => toastT('catalogUpdatedSuccess').replace('{name}', 'Yogurt Bowl')));
     const saved = backend.tables.catalog_products.find((product) => product.id === 'cat-composite-2');

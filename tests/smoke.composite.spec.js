@@ -1,4 +1,4 @@
-const { test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url, userObject, sessionFor, userIdFromRequest, createBackend, mockSupabase, matchesFilters, SOCIAL_TABLES, FRIEND_CODE, areFriends, handleRequestFriend, SHARE_VALUE_KEYS, handleSocial, handleRest, openApp, readStore, openDietitianChat, openView, connectSupabase, signIn, signOut, setupConfirmWatch, autoConfirm, addFood, foodRow, OLD_FOOD, IMPORT_BACKUP, backupFile, EMPTY_STORE, setDisplayName, startUser, startAlice, openAsUser, befriend, addProduct, shareFirstProductWith, shareFirstProductWithMany, AI_STORE, selectDiaryDate } = require('./smoke.helpers');
+const { chooseProductType, test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url, userObject, sessionFor, userIdFromRequest, createBackend, mockSupabase, matchesFilters, SOCIAL_TABLES, FRIEND_CODE, areFriends, handleRequestFriend, SHARE_VALUE_KEYS, handleSocial, handleRest, openApp, readStore, openDietitianChat, openView, connectSupabase, signIn, signOut, setupConfirmWatch, autoConfirm, addFood, foodRow, OLD_FOOD, IMPORT_BACKUP, backupFile, EMPTY_STORE, setDisplayName, startUser, startAlice, openAsUser, befriend, addProduct, shareFirstProductWith, shareFirstProductWithMany, AI_STORE, selectDiaryDate } = require('./smoke.helpers');
 
 const MILK = '22222222-2222-4222-8222-222222222222';
 const COFFEE = '11111111-1111-4111-8111-111111111111';
@@ -36,14 +36,14 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     await page.click('#product-new');
     await expect(page.locator('#modal')).toHaveClass(/open/);
     await expect(page.locator('#product-type-modal')).not.toHaveClass(/open/);
-    await expect(page.locator('#product-composition-body')).toBeHidden();
-    await expect(page.locator('#product-composition-meta')).toHaveText('Empty — simple product');
+    await expect(page.locator('#product-composition')).toBeHidden();
+    await expect(page.locator('#product-type')).toHaveValue('simple');
     await page.fill('#food-name', 'Shawarma');
 
-    // 2. Expand the composition; recipe dish is the default method
-    await page.click('#product-composition-toggle');
+    // 2. Choose the recipe dish type; the ingredient list appears
+    await chooseProductType(page, 'dish');
     await expect(page.locator('#product-composition-body')).toBeVisible();
-    await expect(page.locator('[data-composition-method="dish"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#product-type')).toHaveValue('dish');
 
     // 3. Add first ingredient via full product modal
     await page.click('#composite-add-ingredient');
@@ -160,7 +160,7 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     await openView(page, 'products');
 
     await page.click('#product-new');
-    await page.click('#product-composition-toggle');
+    await chooseProductType(page, 'dish');
     await page.fill('#food-name', 'Test bowl');
     await page.click('#composite-add-ingredient');
     await expect(page.locator('#ingredient-save-product-label')).toBeHidden();
@@ -205,7 +205,7 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     await openView(page, 'products');
 
     await page.click('#product-new');
-    await page.click('#product-composition-toggle');
+    await chooseProductType(page, 'dish');
     await page.fill('#food-name', 'Verified shawarma');
     await page.locator('#product-verified').check();
     await page.click('#composite-add-ingredient');
@@ -858,12 +858,12 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await openView(page, 'products');
       await page.evaluate(() => openProductModal(state.products.find((p) => p.name === 'Lunch plate')));
       await expect(page.locator('#modal')).toHaveClass(/open/);
-      await expect(page.locator('[data-composition-method="dish"]')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('#product-type')).toHaveValue('dish');
       await expect(page.locator('#composite-ingredients-note')).toContainText('whole dish (bowl)');
-      await page.click('[data-composition-method="plate"]');
+      await chooseProductType(page, 'plate');
       await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
       await page.click('#confirm-ok');
-      await expect(page.locator('[data-composition-method="plate"]')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('#product-type')).toHaveValue('plate');
       await expect(page.locator('#composite-ingredients-list .composition-role')).toHaveText(['Fixed', 'Fixed']);
       await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(2);
       await expect(page.locator('#composite-ingredients-note')).toContainText('exactly in the grams you entered');
@@ -871,10 +871,10 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await expect(page.locator('#modal')).not.toHaveClass(/open/);
       await expect.poll(() => page.evaluate(() => state.products.find((p) => p.name === 'Lunch plate').components.map((c) => c.plate === true))).toEqual([true, true]);
       await page.evaluate(() => openProductModal(state.products.find((p) => p.name === 'Lunch plate')));
-      await expect(page.locator('[data-composition-method="plate"]')).toHaveAttribute('aria-checked', 'true');
-      await page.click('[data-composition-method="dish"]');
+      await expect(page.locator('#product-type')).toHaveValue('plate');
+      await chooseProductType(page, 'dish');
       await page.click('#confirm-ok');
-      await expect(page.locator('[data-composition-method="dish"]')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('#product-type')).toHaveValue('dish');
       await page.click('#food-save');
       await expect.poll(() => page.evaluate(() => state.products.find((p) => p.name === 'Lunch plate').components.some((c) => 'plate' in c))).toBe(false);
     });

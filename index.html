@@ -3813,6 +3813,28 @@
                 placeholder="e.g. cooked buckwheat"
               /><datalist id="my-products-list"></datalist>
             </div>
+            <div class="field hidden" id="product-type-field">
+              <label for="product-type" data-i18n="productTypeLabel"
+                >Product type</label
+              ><select id="product-type">
+                <option value="simple" data-i18n="productTypeSimple">
+                  Simple product
+                </option>
+                <option value="dish" data-i18n="compositionMethodDish">
+                  Recipe dish
+                </option>
+                <option value="addons" data-i18n="compositionMethodAddons">
+                  Main product + add-ons
+                </option>
+                <option value="plate" data-i18n="compositionMethodPlate">
+                  Plate
+                </option>
+                <option value="mixed" data-i18n="productTypeMixed">
+                  Mixed
+                </option>
+              </select>
+              <p class="field-hint product-type-hint" id="product-type-hint"></p>
+            </div>
             <div class="field hidden" id="product-calc-field">
               <div class="form-row" id="product-calc-buttons" style="gap: 8px">
                 <button
@@ -4036,73 +4058,7 @@
               <div id="food-components-list" class="companion-list"></div>
             </div>
             <div class="hidden" id="product-composition">
-              <button
-                type="button"
-                class="product-composition-toggle"
-                id="product-composition-toggle"
-                aria-expanded="false"
-                aria-controls="product-composition-body"
-              >
-                <span class="product-composition-title" data-i18n="compositionTitle"
-                  >Composition</span
-                ><span
-                  class="product-composition-meta muted"
-                  id="product-composition-meta"
-                ></span
-                ><span class="product-chevron" aria-hidden="true"></span>
-              </button>
-              <div class="hidden" id="product-composition-body">
-                <p class="field-hint product-composition-hint" data-i18n="compositionHint">
-                  Leave it empty for a simple product.
-                </p>
-                <label
-                  class="product-composition-label"
-                  id="composition-method-label"
-                  data-i18n="compositionMethodLabel"
-                  >How to count the composition</label
-                >
-                <div
-                  class="composition-methods"
-                  role="radiogroup"
-                  aria-labelledby="composition-method-label"
-                >
-                  <button
-                    type="button"
-                    class="btn composition-method"
-                    role="radio"
-                    aria-checked="true"
-                    data-composition-method="dish"
-                  >
-                    <strong data-i18n="compositionMethodDish">Recipe dish</strong
-                    ><span class="composition-method-desc" data-i18n="compositionMethodDishDesc"
-                      >Ingredients for the whole dish; a portion takes its share</span
-                    >
-                  </button>
-                  <button
-                    type="button"
-                    class="btn secondary composition-method"
-                    role="radio"
-                    aria-checked="false"
-                    data-composition-method="addons"
-                  >
-                    <strong data-i18n="compositionMethodAddons">Main product + add-ons</strong
-                    ><span class="composition-method-desc" data-i18n="compositionMethodAddonsDesc"
-                      >The main product grows with portions, add-ons stay fixed</span
-                    >
-                  </button>
-                  <button
-                    type="button"
-                    class="btn secondary composition-method"
-                    role="radio"
-                    aria-checked="false"
-                    data-composition-method="plate"
-                  >
-                    <strong data-i18n="compositionMethodPlate">Plate</strong
-                    ><span class="composition-method-desc" data-i18n="compositionMethodPlateDesc"
-                      >Every ingredient counts exactly in its grams</span
-                    >
-                  </button>
-                </div>
+              <div id="product-composition-body">
                 <div id="product-composition-dish"></div>
               </div>
             </div>
@@ -4904,6 +4860,7 @@
             data-plate-hide
             style="font-size: 13px; margin: 0 0 12px"
           ></p>
+          <p class="field-hint pick-part-caption hidden" id="pick-part-caption"></p>
           <div class="form-row" id="pick-macros-row-kcal" data-plate-hide style="margin-bottom: 8px">
             <div class="field">
               <label for="pick-kcal" class="field-label-wrap"
@@ -4986,6 +4943,7 @@
             <div id="pick-companions-summary"></div>
             <div id="pick-companions-list" class="companion-list"></div>
           </div>
+          <div id="pick-entry-total" class="hidden"></div>
           <button
             type="button"
             class="btn"
@@ -6511,13 +6469,15 @@
           improved: {
             en: [
               "Improved reliability of calculations and saved data for dishes, plates and products with add-ons.",
-              "Products, dishes, plates and products with add-ons are now created and edited in one product window with a collapsible Composition section.",
+              "Products, dishes, plates and products with add-ons are now created and edited in one product window; the product type is chosen right under the name and the window shows only the fields that type needs, including a dish with fixed add-ons.",
               "Dishes and products with add-ons are added to a meal by portions, with a switch to enter the total weight; changing an add-on or an ingredient keeps the portions.",
+              "The add-to-meal window for a product with add-ons now labels the main part and shows the total of the whole entry with add-ons.",
             ],
             uk: [
               "Покращено надійність розрахунків і збереження даних страв, тарілок і продуктів із додатками.",
-              "Продукти, страви, тарілки й продукти з додатками тепер створюються й редагуються в одному вікні продукту з розділом «Склад», що згортається.",
+              "Продукти, страви, тарілки й продукти з додатками тепер створюються й редагуються в одному вікні продукту; тип продукту вибирається одразу під назвою, а вікно показує лише потрібні для цього типу поля, зокрема страву з фіксованими додатками.",
               "Страви й продукти з додатками додаються в прийом їжі порціями з перемикачем «Ввести загальну вагу»; зміна додатка чи інгредієнта не змінює порцій.",
+              "У вікні додавання продукту з додатками тепер підписано основну частину й показано загальний підсумок запису разом із додатками.",
             ],
           },
         },
@@ -8346,18 +8306,21 @@
             })
           : "simple";
       }
-      let compositionMethod = "dish",
-        compositionExpanded = false,
-        compositionDishMethod = "dish",
+      const PRODUCT_TYPES = ["simple", "dish", "addons", "plate", "mixed"],
+        PRODUCT_TYPE_HINTS = {
+          simple: "productTypeSimpleDesc",
+          dish: "compositionMethodDishDesc",
+          addons: "compositionMethodAddonsDesc",
+          plate: "compositionMethodPlateDesc",
+          mixed: "productTypeMixedDesc",
+        };
+      let productType = "simple",
         productFormStash = null;
-      function compositionMethodFor(p) {
-        let kind = productKindOf(p);
-        return kind === "addons" || kind === "plate" ? kind : "dish";
+      function productTypeHasIngredients(type) {
+        return type === "dish" || type === "plate" || type === "mixed";
       }
-      function compositionItemsCount() {
-        return compositionMethod === "addons"
-          ? editingCompanions.length
-          : currentCompositeIngredients.length;
+      function productTypeHasAddons(type) {
+        return type === "addons" || type === "mixed";
       }
       function placeCompositeIngredientsBlock(inProduct) {
         let block = $("#composite-ingredients-block");
@@ -8368,32 +8331,21 @@
       function renderProductComposition() {
         let section = $("#product-composition");
         if (!section) return;
-        let open = compositionExpanded,
-          addons = compositionMethod === "addons",
-          count = compositionItemsCount();
-        section.classList.remove("hidden");
-        section.classList.toggle("is-open", open);
-        $("#product-composition-toggle").setAttribute("aria-expanded", String(open));
-        $("#product-composition-body").classList.toggle("hidden", !open);
-        $("#product-composition-meta").textContent = count
-          ? t("compositionCount").replace("{n}", count)
-          : t("compositionEmpty");
-        document.querySelectorAll("[data-composition-method]").forEach((b) => {
-          let on = b.dataset.compositionMethod === compositionMethod;
-          b.classList.toggle("secondary", !on);
-          b.setAttribute("aria-checked", String(on));
-        });
-        $("#product-composition-dish").classList.toggle("hidden", addons);
+        let dish = productTypeHasIngredients(productType),
+          addons = productTypeHasAddons(productType),
+          select = $("#product-type");
+        $("#product-type-field").classList.remove("hidden");
+        if (select.value !== productType) select.value = productType;
+        $("#product-type-hint").textContent = t(PRODUCT_TYPE_HINTS[productType]);
+        section.classList.toggle("hidden", !dish && !addons);
+        $("#product-composition-dish").classList.toggle("hidden", !dish);
         let companionsField = $("#product-companions-field");
         if (companionsField.parentElement !== $("#product-composition-body"))
           $("#product-composition-body").appendChild(companionsField);
-        companionsField.classList.toggle("hidden", !open || !addons);
-        $("#composite-plate").checked = compositionMethod === "plate";
+        companionsField.classList.toggle("hidden", !addons);
+        $("#composite-plate").checked = productType === "plate";
         syncCompositePlateNote();
-        $("#food-fields").classList.toggle(
-          "product-derived",
-          currentCompositeIngredients.length > 0,
-        );
+        $("#food-fields").classList.toggle("product-derived", dish);
       }
       function syncProductCompositionView() {
         if (modalMode === "product" && $("#modal").classList.contains("open"))
@@ -8405,27 +8357,40 @@
         if (section && companionsField && companionsField.parentElement !== section.parentElement)
           section.after(companionsField);
         section?.classList.add("hidden");
+        $("#product-type-field")?.classList.add("hidden");
         $("#food-fields")?.classList.remove("product-derived");
       }
-      async function chooseCompositionMethod(next) {
-        if (!next || next === compositionMethod) return;
-        let fromAddons = compositionMethod === "addons",
-          toAddons = next === "addons",
-          filled = fromAddons
-            ? editingCompanions.length
-            : currentCompositeIngredients.length;
-        if (filled) {
-          let key =
-            fromAddons !== toAddons
-              ? "compositionSwitchFamily"
-              : next === "plate"
-                ? "compositionSwitchToPlate"
-                : "compositionSwitchToDish";
-          if (!(await askConfirm(t(key), t("compositionSwitchOk")))) return;
+      async function chooseProductType(next) {
+        let select = $("#product-type");
+        if (!PRODUCT_TYPES.includes(next) || next === productType) {
+          select.value = productType;
+          return;
         }
-        compositionMethod = next;
-        if (next !== "addons") compositionDishMethod = next;
-        $("#composite-plate").checked = next === "plate";
+        let lost = [];
+        if (!productTypeHasIngredients(next) && currentCompositeIngredients.length)
+          lost.push(
+            t("productTypeLostIngredients").replace(
+              "{n}",
+              currentCompositeIngredients.length,
+            ),
+          );
+        if (!productTypeHasAddons(next) && editingCompanions.length)
+          lost.push(
+            t("productTypeLostAddons").replace("{n}", editingCompanions.length),
+          );
+        let message = lost.length
+          ? t("productTypeSwitchDrop").replace("{list}", lost.join(", "))
+          : currentCompositeIngredients.length &&
+              productTypeHasIngredients(productType) &&
+              (next === "plate") !== (productType === "plate")
+            ? t(next === "plate" ? "compositionSwitchToPlate" : "compositionSwitchToDish")
+            : "";
+        if (message && !(await askConfirm(message, t("compositionSwitchOk")))) {
+          select.value = productType;
+          return;
+        }
+        productType = next;
+        renderProductComposition();
         renderCompositeIngredients();
         updateCompositeSummary();
         renderProductCompanions();
@@ -8444,9 +8409,7 @@
           catalogId: editingCatalogProductId,
           catalogAddonSnap,
           companions: editingCompanions.map((c) => ({ ...c })),
-          method: compositionMethod,
-          expanded: compositionExpanded,
-          dishMethod: compositionDishMethod,
+          type: productType,
           open: new Set(openCompanions),
           scroll: $("#modal .modal")?.scrollTop || 0,
         };
@@ -8894,15 +8857,9 @@
           stashProductForm();
         openIngredientModal(null);
       };
-      $("#product-composition").addEventListener("click", (e) => {
-        if (e.target.closest("#product-composition-toggle")) {
-          compositionExpanded = !compositionExpanded;
-          renderProductComposition();
-          return;
-        }
-        let method = e.target.closest("[data-composition-method]");
-        if (method) chooseCompositionMethod(method.dataset.compositionMethod);
-      });
+      $("#product-type").addEventListener("change", (e) =>
+        chooseProductType(e.target.value),
+      );
       $("#composite-ingredients-list").addEventListener("input", (e) => {
         let id = e.target.dataset.ingredientGrams;
         if (!id) return;
@@ -9011,6 +8968,7 @@
               enabled: c.enabled !== false,
               ...(plate ? { plate: true } : {}),
             })),
+            ...(src.catalogCompanions ? { companions: src.catalogCompanions } : {}),
             updated_at: new Date().toISOString(),
           };
           try {
@@ -9144,6 +9102,7 @@
       });
       function updatePickNutrientFields(s) {
         if (!s) return;
+        setTimeout(syncPickEntryTotal);
         if ($("#pick-kcal")) $("#pick-kcal").value = calcFmt("kcal", s.kcal || 0);
         if ($("#pick-protein")) $("#pick-protein").value = calcFmt("protein", s.protein || 0);
         if ($("#pick-fat")) $("#pick-fat").value = calcFmt("fat", s.fat || 0);
@@ -11945,24 +11904,16 @@
           $("#product-note-field").classList.toggle("hidden", !restore.noteOpen);
           $("#product-note-toggle").classList.toggle("hidden", restore.noteOpen);
           editingCompanions = restore.companions;
-          compositionMethod = restore.method;
-          compositionExpanded = restore.expanded;
-          compositionDishMethod = restore.dishMethod;
+          productType = restore.type;
           openCompanions = new Set(restore.open);
         } else {
           currentCompositeIngredients = p
             ? productComponents(p).map((c) => ({ ...c }))
             : [];
-          compositionMethod = compositionMethodFor(p);
-          compositionDishMethod =
-            compositionMethod === "plate" ? "plate" : "dish";
-          compositionExpanded =
-            compositionMethod === "addons"
-              ? editingCompanions.length > 0
-              : currentCompositeIngredients.length > 0;
+          productType = productKindOf(p);
         }
         productFormStash = null;
-        $("#composite-plate").checked = compositionMethod === "plate";
+        $("#composite-plate").checked = productType === "plate";
         placeCompositeIngredientsBlock(true);
         $("#product-companions-field").classList.remove("hidden");
         $("#product-companion-add").classList.remove("hidden");
@@ -12025,6 +11976,56 @@
           Math.round((+p.kcal || 0) * n),
         );
       }
+      // The whole entry of a product with add-ons: the main part for the chosen
+      // portions plus the enabled add-ons, counted the same way it is saved.
+      function pickCompanionEntry(p, n) {
+        let addons = productCompanions(p),
+          activeAddons = addons.filter(
+            (c) => !pickCompanionSel.get(c.id)?.removed,
+          );
+        return calcProductEntry(
+          {
+            ...p,
+            ...(productComponents(p).length ? pickRecipeBase(p) : {}),
+            components: [],
+            companions: activeAddons.map(({ item, ...c }) => c),
+          },
+          {
+            portions: n,
+            lookup: companionProduct,
+            overrides: Object.fromEntries(
+              activeAddons.map((c) => {
+                let sel = pickCompanionSel.get(c.id);
+                return [
+                  c.id,
+                  { grams: sel?.grams ?? c.grams, enabled: sel ? !!sel.on : true },
+                ];
+              }),
+            ),
+          },
+        );
+      }
+      function syncPickEntryTotal() {
+        let box = $("#pick-entry-total"),
+          caption = $("#pick-part-caption"),
+          p = pickProductSource,
+          kind = p && pickMode === "food" ? productKindOf(p) : "simple",
+          show =
+            productKindHasCompanions(kind) &&
+            productCompanions(p).length > 0 &&
+            !pickIsPlate();
+        if (!box || !caption) return;
+        caption.classList.toggle("hidden", !show);
+        box.classList.toggle("hidden", !show);
+        if (!show) {
+          box.innerHTML = "";
+          return;
+        }
+        caption.textContent = t(kind === "mixed" ? "pickDishPartLabel" : "pickMainPartLabel");
+        let e = pickCompanionEntry(p, pickN > 0 ? pickN : 1),
+          r = (v) => Math.round((+v || 0) * 10) / 10;
+        box.innerHTML = `<div class="companion-summary food-total-card" data-pick-entry-total><span class="companion-summary-label">${t("entryTotalLabel")}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+e.kcal || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(e.grams)} ${t("g")} · ${t("proteinShort")} ${r(e.protein)} · ${t("fatShort")} ${r(e.fat)} · ${t("carbsShort")} ${r(e.carbs)} ${t("g")}</span></div>`;
+      }
       function pickRecipeKind() {
         let kind = pickProductSource ? productKindOf(pickProductSource) : "simple";
         return kind !== "simple" && !pickIsPlate();
@@ -12066,6 +12067,7 @@
           return;
         let g = pickTotalGrams();
         $("#pick-grams").value = g > 0 ? calcFmt("grams", g) : "";
+        syncPickEntryTotal();
       }
       function refreshPickRecipePart() {
         if (!pickProductSource || pickIsPlate()) return;
@@ -12132,6 +12134,7 @@
         setPickPortions(1);
         renderPickComponents();
         syncPickAmountUi();
+        syncPickEntryTotal();
         openPick();
       }
       let pickOpenAddons = new Set();
@@ -12178,16 +12181,20 @@
           v.some((x) => x !== "" && (!isFinite(+x) || +x < 0 || +x > LIM.num))
         )
           return toast(t("badNumber"));
-        // Neither list is ever dropped on a method switch: a product that keeps
-        // ingredients is saved as a dish, and its add-ons are kept beside them.
-        if (currentCompositeIngredients.length)
+        // The chosen type decides which lists are saved; a list the type does not use
+        // is cleared only after the user confirmed it when switching the type.
+        let keepAddons = productTypeHasAddons(productType),
+          savedCompanions = keepAddons ? editingCompanions : [];
+        if (productTypeHasIngredients(productType))
           return saveCompositeDish({
             name,
             note: $("#product-note-input").value,
             verified: $("#product-verified").checked,
-            plate:
-              compositionMethod === "plate" ||
-              (compositionMethod === "addons" && compositionDishMethod === "plate"),
+            plate: productType === "plate",
+            catalogCompanions: buildCatalogCompanions(
+              savedCompanions,
+              catalogAddonSnap,
+            ),
             editingId: editingProductId,
             catalogId:
               isEditingCatalogProduct && editingCatalogProductId
@@ -12195,7 +12202,7 @@
                 : null,
             setName: (value) => ($("#food-name").value = value),
             close: closeProductEditor,
-            companions: editingCompanions.map((c) => ({
+            companions: savedCompanions.map((c) => ({
               id: c.id,
               grams: c.grams,
               on: c.on !== false,
@@ -12215,7 +12222,7 @@
             verified: $("#product-verified").checked,
             note: noteVal || "",
             companions: buildCatalogCompanions(
-              editingCompanions,
+              savedCompanions,
               catalogAddonSnap,
             ),
             ...(productComponents(
@@ -12283,9 +12290,9 @@
             ...(modalMode === "product" && $("#product-note-input").value.trim()
               ? { note: $("#product-note-input").value.trim().slice(0, 2000) }
               : {}),
-            ...(editingCompanions.length || old?.companions
+            ...(savedCompanions.length || old?.companions
               ? {
-                  companions: editingCompanions.map((c) => ({
+                  companions: savedCompanions.map((c) => ({
                     id: c.id,
                     grams: c.grams,
                     on: c.on !== false,
@@ -14797,6 +14804,7 @@
         "#profile-sex",
         "#profile-activity",
         "#profile-pace",
+        "#product-type",
         "#pref-bot-side",
         "#pref-bot-frequency",
       ].forEach((id) => {
@@ -15597,6 +15605,8 @@
             protein: c.protein,
             fat: c.fat,
             carbs: c.carbs,
+            enabled: c.enabled !== false,
+            ...(c.plate ? { plate: true } : {}),
           })),
           note: typeof p.note === "string" ? p.note.trim().slice(0, 2000) : "",
         };
@@ -18364,30 +18374,7 @@
           return;
         }
         if (addons.length) {
-          let activeAddons = addons.filter(
-            (c) => !pickCompanionSel.get(c.id)?.removed,
-          );
-          let entry = calcProductEntry(
-            {
-              ...p,
-              ...(comps.length ? pickRecipeBase(p) : {}),
-              components: [],
-              companions: activeAddons.map(({ item, ...c }) => c),
-            },
-            {
-              portions: n,
-              lookup: companionProduct,
-              overrides: Object.fromEntries(
-                activeAddons.map((c) => {
-                  let sel = pickCompanionSel.get(c.id);
-                  return [
-                    c.id,
-                    { grams: sel?.grams ?? c.grams, enabled: sel ? !!sel.on : true },
-                  ];
-                }),
-              ),
-            },
-          );
+          let entry = pickCompanionEntry(p, n);
           let main = await addFood({
             name: p.name,
             meal: pickMeal,

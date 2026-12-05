@@ -1,4 +1,4 @@
-const { test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url, userObject, sessionFor, userIdFromRequest, createBackend, mockSupabase, matchesFilters, SOCIAL_TABLES, FRIEND_CODE, areFriends, handleRequestFriend, SHARE_VALUE_KEYS, handleSocial, handleRest, openApp, readStore, openDietitianChat, openView, connectSupabase, signIn, signOut, setupConfirmWatch, autoConfirm, addFood, foodRow, OLD_FOOD, IMPORT_BACKUP, backupFile, EMPTY_STORE, setDisplayName, startUser, startAlice, openAsUser, befriend, addProduct, shareFirstProductWith, shareFirstProductWithMany, AI_STORE, selectDiaryDate } = require('./smoke.helpers');
+const { chooseProductType, test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url, userObject, sessionFor, userIdFromRequest, createBackend, mockSupabase, matchesFilters, SOCIAL_TABLES, FRIEND_CODE, areFriends, handleRequestFriend, SHARE_VALUE_KEYS, handleSocial, handleRest, openApp, readStore, openDietitianChat, openView, connectSupabase, signIn, signOut, setupConfirmWatch, autoConfirm, addFood, foodRow, OLD_FOOD, IMPORT_BACKUP, backupFile, EMPTY_STORE, setDisplayName, startUser, startAlice, openAsUser, befriend, addProduct, shareFirstProductWith, shareFirstProductWithMany, AI_STORE, selectDiaryDate } = require('./smoke.helpers');
 
   test('author support modal is localized and links to the Monobank jar', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
@@ -44,7 +44,7 @@ const { test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url
     await expect.poll(() => page.evaluate(() => state.products.find((item) => item.name === 'Verified oats')?.verified)).toBe(false);
   });
 
-  test('creating a product opens the single product editor with a collapsed composition', async ({ page }) => {
+  test('creating a product opens the single product editor as a simple product with the type near the top', async ({ page }) => {
     const pita = { id: 'p-pita', name: 'Pita', grams: 100, kcal: 250, protein: 8, fat: 1, carbs: 50 };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [pita], foods: [], weights: [] });
     await openView(page, 'products');
@@ -55,12 +55,24 @@ const { test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url
     await expect(page.locator('#product-calc-field')).toBeVisible();
     await expect(page.locator('#product-calc-buttons')).toBeVisible();
     await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
-    await expect(page.locator('#product-composition')).toBeVisible();
-    await expect(page.locator('#product-composition-toggle')).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('#product-composition-body')).toBeHidden();
-    await page.click('#product-composition-toggle');
-    await expect(page.locator('[data-composition-method]')).toHaveCount(3);
-    await expect(page.locator('[data-composition-method="dish"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#product-type-field')).toBeVisible();
+    await expect(page.locator('#product-type')).toHaveValue('simple');
+    await expect(page.locator('#product-type option')).toHaveCount(5);
+    await expect(page.locator('#product-composition')).toBeHidden();
+    const order = await page.evaluate(() => {
+      const top = (sel) => document.querySelector(sel).getBoundingClientRect().top;
+      return top('#food-name') < top('#product-type-field') && top('#product-type-field') < top('#food-kcal');
+    });
+    expect(order).toBe(true);
+    await chooseProductType(page, 'dish');
+    await expect(page.locator('#product-composition-dish')).toBeVisible();
+    await expect(page.locator('#food-kcal')).toBeHidden();
+    await expect(page.locator('#product-calc-buttons')).toBeHidden();
+    await chooseProductType(page, 'addons');
+    await expect(page.locator('#product-composition-dish')).toBeHidden();
+    await expect(page.locator('#product-companions-field')).toBeVisible();
+    await expect(page.locator('#food-kcal')).toBeVisible();
+    await expect(page.locator('#product-calc-buttons')).toBeVisible();
     await page.click('#modal-close');
   });
 
@@ -300,7 +312,7 @@ test('adaptive calorie target stays below the saved profile goal', async ({ page
 
     confirmations.length = 0;
     await page.locator('#product-new').click();
-    await page.locator('#product-composition-toggle').click();
+    await chooseProductType(page, 'dish');
     await page.fill('#food-name', 'Сир кисломолочний');
     await page.locator('#composite-add-ingredient').click();
     await page.fill('#food-name', 'Сметана');
@@ -520,22 +532,25 @@ test.describe('Smoke: single product editor', () => {
   test('each product opens with its own method and visible ingredient roles', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: all, foods: [], weights: [] });
     const open = (id) => page.evaluate((pid) => openProductModal(state.products.find((p) => p.id === pid)), id);
-    const method = (m) => page.locator(`[data-composition-method="${m}"]`);
+    const type = page.locator('#product-type');
 
     await open(apple.id);
-    await expect(page.locator('#product-composition-body')).toBeHidden();
+    await expect(type).toHaveValue('simple');
+    await expect(page.locator('#product-composition')).toBeHidden();
     await expect(page.locator('#food-kcal')).toBeVisible();
     await page.click('#modal-close');
 
     await open(bread.id);
-    await expect(page.locator('#product-composition-body')).toBeVisible();
-    await expect(method('addons')).toHaveAttribute('aria-checked', 'true');
+    await expect(type).toHaveValue('addons');
+    await expect(page.locator('#product-composition-dish')).toBeHidden();
     await expect(page.locator('#product-companions-list .composition-role')).toHaveText(['Fixed', 'Fixed']);
     await expect(page.locator('#food-kcal')).toBeVisible();
     await page.click('#modal-close');
 
     await open(salad.id);
-    await expect(method('dish')).toHaveAttribute('aria-checked', 'true');
+    await expect(type).toHaveValue('dish');
+    await expect(page.locator('#food-kcal')).toBeHidden();
+    await expect(page.locator('#product-companions-field')).toBeHidden();
     const roles = page.locator('#composite-ingredients-list .composition-role');
     await expect(roles).toHaveCount(4);
     await expect(page.locator('#composite-ingredients-note')).toContainText('whole dish (bowl)');
@@ -547,33 +562,44 @@ test.describe('Smoke: single product editor', () => {
     await page.click('#modal-close');
 
     await open(plate.id);
-    await expect(method('plate')).toHaveAttribute('aria-checked', 'true');
+    await expect(type).toHaveValue('plate');
     await expect(roles).toHaveText(['Fixed', 'Fixed']);
     await expect(page.locator('#composite-ingredients-note')).toContainText('exactly in the grams you entered');
     await page.click('#modal-close');
+
+    await open(mixed.id);
+    await expect(type).toHaveValue('mixed');
+    await expect(page.locator('#composite-ingredients-list .component-card')).not.toHaveCount(0);
+    await expect(page.locator('#product-companions-list .companion-row')).not.toHaveCount(0);
+    await expect(page.locator('#food-kcal')).toBeHidden();
+    await page.click('#modal-close');
   });
 
-  test('switching the method asks first and never deletes either list', async ({ page }) => {
+  test('switching the type asks before a list would be dropped and keeps it until saving', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: all, foods: [], weights: [] });
     await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), salad.id);
+    const type = page.locator('#product-type');
 
-    await page.click('[data-composition-method="addons"]');
+    await chooseProductType(page, 'addons');
     await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
-    await expect(page.locator('#confirm-modal')).toContainText('switching deletes neither list');
+    await expect(page.locator('#confirm-modal')).toContainText('ingredients (4)');
     await page.click('#confirm-cancel');
-    await expect(page.locator('[data-composition-method="dish"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(type).toHaveValue('dish');
+    await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(4);
 
-    await page.click('[data-composition-method="addons"]');
+    await chooseProductType(page, 'addons');
     await page.click('#confirm-ok');
-    await expect(page.locator('[data-composition-method="addons"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(type).toHaveValue('addons');
     await expect(page.locator('#composite-ingredients-list')).toBeHidden();
+    await expect(page.locator('#food-kcal')).toBeVisible();
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Milk' }).click();
     await expect(page.locator('#product-companions-list')).toContainText('Milk');
 
-    await page.click('[data-composition-method="dish"]');
-    await page.click('#confirm-ok');
+    await chooseProductType(page, 'mixed');
+    await expect(page.locator('#confirm-modal')).not.toHaveClass(/open/);
     await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(4);
+    await expect(page.locator('#product-companions-list')).toContainText('Milk');
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
     expect(await page.evaluate((id) => {
@@ -586,12 +612,23 @@ test.describe('Smoke: single product editor', () => {
     });
 
     await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), bread.id);
-    await page.click('[data-composition-method="plate"]');
+    await chooseProductType(page, 'simple');
+    await expect(page.locator('#confirm-modal')).toContainText('add-ons (2)');
     await page.click('#confirm-ok');
-    await expect(page.locator('[data-composition-method="plate"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#product-companions-field')).toBeHidden();
+    await chooseProductType(page, 'addons');
+    await expect(page.locator('#confirm-modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#product-companions-list .companion-row')).toHaveCount(2);
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
     expect(await page.evaluate((id) => state.products.find((x) => x.id === id).companions, bread.id)).toEqual(bread.companions);
+
+    await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), bread.id);
+    await chooseProductType(page, 'simple');
+    await page.click('#confirm-ok');
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    expect(await page.evaluate((id) => state.products.find((x) => x.id === id).companions, bread.id)).toEqual([]);
   });
 
   test('the single editor with an open composition fits a 360px screen in Ukrainian', async ({ page }) => {
@@ -600,11 +637,11 @@ test.describe('Smoke: single product editor', () => {
     for (const id of [mixed.id, bread.id]) {
       await page.evaluate((pid) => openProductModal(state.products.find((p) => p.id === pid)), id);
       await expect(page.locator('#product-composition-body')).toBeVisible();
-      await expect(page.locator('[data-composition-method="dish"]')).toContainText('Страва за рецептом');
+      await expect(page.locator('#product-type-field .dd-btn')).toHaveText(id === mixed.id ? 'Страва + додатки' : 'Основний продукт + додатки');
       const fit = await page.evaluate(() => {
         const modalEl = document.querySelector('#modal .modal');
         const modal = modalEl.getBoundingClientRect();
-        const outside = [...modalEl.querySelectorAll('[data-composition-method], .composition-role, .companion-toggle, .component-card, .companion-row')]
+        const outside = [...modalEl.querySelectorAll('#product-type-field, #product-type-hint, .composition-role, .companion-toggle, .component-card, .companion-row')]
           .filter((el) => el.offsetParent)
           .filter((el) => { const r = el.getBoundingClientRect(); return r.left < modal.left - 0.5 || r.right > modal.right + 0.5; }).length;
         return { outside, pageOverflow: document.documentElement.scrollWidth > window.innerWidth, modalContentOverflow: modalEl.scrollWidth > modalEl.clientWidth };

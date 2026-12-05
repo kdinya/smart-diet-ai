@@ -1,4 +1,4 @@
-const { test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url, userObject, sessionFor, userIdFromRequest, createBackend, mockSupabase, matchesFilters, SOCIAL_TABLES, FRIEND_CODE, areFriends, handleRequestFriend, SHARE_VALUE_KEYS, handleSocial, handleRest, openApp, readStore, openDietitianChat, openView, connectSupabase, signIn, signOut, setupConfirmWatch, autoConfirm, addFood, foodRow, OLD_FOOD, IMPORT_BACKUP, backupFile, EMPTY_STORE, setDisplayName, startUser, startAlice, openAsUser, befriend, addProduct, shareFirstProductWith, shareFirstProductWithMany, AI_STORE, selectDiaryDate } = require('./smoke.helpers');
+const { chooseProductType, test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url, userObject, sessionFor, userIdFromRequest, createBackend, mockSupabase, matchesFilters, SOCIAL_TABLES, FRIEND_CODE, areFriends, handleRequestFriend, SHARE_VALUE_KEYS, handleSocial, handleRest, openApp, readStore, openDietitianChat, openView, connectSupabase, signIn, signOut, setupConfirmWatch, autoConfirm, addFood, foodRow, OLD_FOOD, IMPORT_BACKUP, backupFile, EMPTY_STORE, setDisplayName, startUser, startAlice, openAsUser, befriend, addProduct, shareFirstProductWith, shareFirstProductWithMany, AI_STORE, selectDiaryDate } = require('./smoke.helpers');
 
 test.describe('Smoke: product add-ons', () => {
   const MILK = '22222222-2222-4222-8222-222222222222';
@@ -105,8 +105,7 @@ test.describe('Smoke: product add-ons', () => {
     await page.fill('#food-name', 'Coffee');
     await page.fill('#food-kcal', '5');
     await expect(page.locator('#product-companion-add')).toBeHidden();
-    await page.click('#product-composition-toggle');
-    await page.click('[data-composition-method="addons"]');
+    await chooseProductType(page, 'addons');
     await expect(page.locator('#confirm-modal')).not.toHaveClass(/open/);
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Milk' }).click();
@@ -150,6 +149,59 @@ test.describe('Smoke: product add-ons', () => {
     await expect(entry.locator('.meal-info')).toContainText('100');
     await expect(entry.locator('.meal-info')).toContainText('2');
     await expect(entry.locator('.food-components-detail')).toHaveCount(0);
+  });
+
+  test('the add window labels the main part and shows the whole entry total that is saved', async ({ page }) => {
+    const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 50 }] };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [coffee, milk], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Coffee')));
+    await expect(page.locator('#pick-part-caption')).toHaveText('Main product, without add-ons');
+    const total = page.locator('#pick-entry-total [data-pick-entry-total]');
+    await expect(total).toContainText('Total');
+    await expect(total.locator('strong')).toHaveText('34');
+    await expect(page.locator('#pick-kcal')).toHaveValue('2');
+    await page.evaluate(() => setPickPortions(2));
+    await expect(total.locator('strong')).toHaveText('36');
+    await page.locator(`input[data-companion-on="${MILK}"]`).uncheck();
+    await expect(total.locator('strong')).toHaveText('4');
+    await page.locator(`input[data-companion-on="${MILK}"]`).check();
+    await expect(total.locator('strong')).toHaveText('36');
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.kcal]))).toEqual([['Coffee', 36]]);
+  });
+
+  test('the add window shows no add-on total for a simple product', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [milk], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Milk')));
+    await expect(page.locator('#pick-part-caption')).toBeHidden();
+    await expect(page.locator('#pick-entry-total')).toBeHidden();
+  });
+
+  test('a dish with add-ons shows the dish part and the total that is saved', async ({ page }) => {
+    const honey = { id: 'p-honey', name: 'Honey', grams: 100, kcal: 304, protein: 0.3, fat: 0, carbs: 82 };
+    const porridge = {
+      id: 'p-porridge', name: 'Porridge with honey', grams: 250, kcal: 289, protein: 12.5, fat: 8.5, carbs: 39.4,
+      companions: [{ id: 'p-honey', grams: 10, on: true }],
+      components: [
+        { id: 'i-oats', name: 'Oats', grams: 50, kcal: 185, protein: 6.5, fat: 3.5, carbs: 30, enabled: true },
+        { id: 'i-milk', name: 'Milk', grams: 200, kcal: 104, protein: 6, fat: 5, carbs: 9.4, enabled: true },
+      ],
+    };
+    await page.setViewportSize({ width: 360, height: 780 });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: [porridge, honey], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.id === 'p-porridge')));
+    await expect(page.locator('#pick-part-caption')).toHaveText('Страва, без додатків');
+    await expect(page.locator('#pick-kcal')).toHaveValue('289');
+    const total = page.locator('#pick-entry-total [data-pick-entry-total]');
+    await expect(total).toContainText('Всього');
+    await expect(total.locator('strong')).toHaveText('319');
+    const fits = await total.evaluate((el) => {
+      const modal = el.closest('.modal').getBoundingClientRect(), r = el.getBoundingClientRect();
+      return r.left >= modal.left - 0.5 && r.right <= modal.right + 0.5;
+    });
+    expect(fits).toBe(true);
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.kcal]))).toEqual([['Porridge with honey', 319]]);
   });
 
   test('an unchecked add-on is not added', async ({ page }) => {
@@ -739,8 +791,7 @@ test.describe('Smoke: product add-ons', () => {
 
     // In product editor, add-on button is visible and allows configuring saved add-ons
     await page.evaluate((b) => openProductModal(b), borsch);
-    await page.click('#product-composition-toggle');
-    await page.click('[data-composition-method="addons"]');
+    await chooseProductType(page, 'addons');
     await expect(page.locator('#product-companions-field')).toBeVisible();
     await expect(page.locator('#product-companion-add')).toBeVisible();
     await page.click('#product-companion-add');
