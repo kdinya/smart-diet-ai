@@ -50,11 +50,11 @@ const { chooseProductType, test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PRE
     await openView(page, 'products');
 
     await page.click('#product-new');
-    await expect(page.locator('#product-type-modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#product-type-modal')).toHaveCount(0);
     await expect(page.locator('#modal')).toHaveClass(/open/);
     await expect(page.locator('#product-calc-field')).toBeVisible();
     await expect(page.locator('#product-calc-buttons')).toBeVisible();
-    await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#composite-modal')).toHaveCount(0);
     await expect(page.locator('#product-type-field')).toBeVisible();
     await expect(page.locator('#product-type')).toHaveValue('simple');
     await expect(page.locator('#product-type option')).toHaveCount(5);
@@ -522,7 +522,7 @@ test.describe('Smoke: single product editor', () => {
       const before = await snapshot(page, product.id);
       await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), product.id);
       await expect(page.locator('#modal')).toHaveClass(/open/);
-      await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
+      await expect(page.locator('#composite-modal')).toHaveCount(0);
       await page.click('#food-save');
       await expect(page.locator('#modal')).not.toHaveClass(/open/);
       expect(await snapshot(page, product.id), product.name).toEqual(before);

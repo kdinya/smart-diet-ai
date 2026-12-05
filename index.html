@@ -4059,7 +4059,48 @@
             </div>
             <div class="hidden" id="product-composition">
               <div id="product-composition-body">
-                <div id="product-composition-dish"></div>
+                <div id="product-composition-dish">
+                  <div id="composite-ingredients-block">
+                  <div
+                    id="composite-summary"
+                    style="margin: 8px 0 12px"
+                  ></div>
+                  <div class="field">
+                    <label data-i18n="componentsListLabel"
+                      >Ingredients in this dish</label
+                    >
+                    <p
+                      class="field-hint companion-portion-note"
+                      id="composite-ingredients-note"
+                      data-i18n="companionPortionNote"
+                      style="
+                        margin: 4px 0 10px;
+                        padding: 8px 12px;
+                        background: var(--card-bg, #f4f6f2);
+                        border-radius: 10px;
+                        font-size: 12.5px;
+                        line-height: 1.45;
+                        color: var(--muted, #617168);
+                        border-left: 3px solid var(--accent, #28754f);
+                      "
+                    ></p>
+                    <div
+                      id="composite-ingredients-list"
+                      class="food-list"
+                      style="display: grid; gap: 8px"
+                    ></div>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn secondary"
+                    id="composite-add-ingredient"
+                    style="width: 100%; margin-bottom: 10px"
+                    data-i18n="addComponent"
+                  >
+                    ＋ Add product
+                  </button>
+                  </div>
+                </div>
               </div>
             </div>
             <div class="field hidden" id="product-companions-field">
@@ -4143,213 +4184,6 @@
             data-i18n="saveWeight"
           >
             Save weight
-          </button>
-        </div>
-      </div>
-    </div>
-    <div
-      class="modal-back"
-      id="product-type-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="product-type-title"
-    >
-      <div class="modal">
-        <div class="modal-top">
-          <button
-            class="modal-close btn small ghost"
-            type="button"
-            id="product-type-close"
-            data-i18n-aria-label="closeLabel"
-            data-i18n="close"
-          >
-            Close
-          </button>
-        </div>
-        <div class="modal-head">
-          <h2 id="product-type-title" data-i18n="productTypeTitle">
-            Create product
-          </h2>
-        </div>
-        <p class="muted" style="margin: 0 0 14px" data-i18n="productTypeDesc">
-          Choose which type of product you want to create:
-        </p>
-        <div class="product-type-choices" style="display: grid; gap: 10px">
-          <button
-            type="button"
-            class="btn secondary"
-            id="product-type-simple"
-            style="
-              display: grid;
-              gap: 2px;
-              text-align: left;
-              padding: 12px 14px;
-              border: 1px solid var(--line);
-            "
-          >
-            <strong style="font-size: 15px" data-i18n="productTypeSimple"
-              >Simple product</strong
-            ><span
-              class="muted"
-              style="font-size: 12px"
-              data-i18n="productTypeSimpleDesc"
-              >Regular food with fixed weight, calories and macros</span
-            ></button
-          ><button
-            type="button"
-            class="btn secondary"
-            id="product-type-composite"
-            style="
-              display: grid;
-              gap: 2px;
-              text-align: left;
-              padding: 12px 14px;
-              border: 1px solid var(--line);
-            "
-          >
-            <strong style="font-size: 15px" data-i18n="productTypeComposite"
-              >Composite dish</strong
-            ><span
-              class="muted"
-              style="font-size: 12px"
-              data-i18n="productTypeCompositeDesc"
-              >Dish made of several ingredients with auto-calculated
-              nutrition</span
-            >
-          </button>
-        </div>
-      </div>
-    </div>
-    <div
-      class="modal-back"
-      id="composite-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="composite-modal-title"
-    >
-      <div class="modal" style="width: min(520px, calc(100vw - 28px))">
-        <div class="modal-top">
-          <button
-            class="modal-close btn small ghost"
-            type="button"
-            id="composite-modal-close"
-            data-i18n-aria-label="closeLabel"
-            data-i18n="close"
-          >
-            Close
-          </button>
-        </div>
-        <div class="modal-head">
-          <h2 id="composite-modal-title" data-i18n="compositeModalTitle">
-            Composite dish
-          </h2>
-        </div>
-        <div id="composite-form">
-          <div class="field">
-            <label for="composite-name" data-i18n="compositeDishName"
-              >Dish name</label
-            ><input
-              id="composite-name"
-              maxlength="120"
-              autocomplete="off"
-              data-i18n-placeholder="compositeNamePlaceholder"
-              placeholder="e.g. Homemade shawarma"
-            />
-          </div>
-          <label class="auto-calc" style="margin: 0 0 12px"
-            ><input type="checkbox" id="composite-verified" /><span
-              data-i18n="productVerified"
-              >Calories, protein, fat and carbs checked against a source</span
-            ></label
-          ><label class="auto-calc plate-mode-label" style="margin: 0 0 12px"
-            ><input type="checkbox" id="composite-plate" /><span
-              data-i18n="plateModeLabel"
-              >Plate (My set): count ingredients exactly as entered</span
-            ></label
-          ><button
-            type="button"
-            class="btn small ghost"
-            id="composite-note-toggle"
-            style="width: 100%; margin-bottom: 10px"
-            data-i18n="productAddNote"
-          >
-            + Additional information
-          </button>
-          <div class="field hidden" id="composite-note-field">
-            <label for="composite-note-input" class="field-label-wrap"
-              ><span data-i18n="productNoteLabel"
-                >Additional information</span
-              ></label
-            ><textarea
-              id="composite-note-input"
-              rows="3"
-              maxlength="2000"
-              style="width: 100%; resize: vertical"
-              data-i18n-placeholder="productNotePlaceholder"
-              placeholder="Notes, composition, manufacturer..."
-            ></textarea>
-            <div
-              style="display: flex; justify-content: flex-end; margin-top: 4px"
-            >
-              <button
-                type="button"
-                class="btn small ghost del"
-                id="composite-note-field-delete"
-                style="color: #c53030"
-                data-i18n="deleteNote"
-              >
-                Delete note
-              </button>
-            </div>
-          </div>
-          <div id="composite-ingredients-block">
-          <div
-            id="composite-summary"
-            style="margin: 8px 0 12px"
-          ></div>
-          <div class="field">
-            <label data-i18n="componentsListLabel"
-              >Ingredients in this dish</label
-            >
-            <p
-              class="field-hint companion-portion-note"
-              id="composite-ingredients-note"
-              data-i18n="companionPortionNote"
-              style="
-                margin: 4px 0 10px;
-                padding: 8px 12px;
-                background: var(--card-bg, #f4f6f2);
-                border-radius: 10px;
-                font-size: 12.5px;
-                line-height: 1.45;
-                color: var(--muted, #617168);
-                border-left: 3px solid var(--accent, #28754f);
-              "
-            ></p>
-            <div
-              id="composite-ingredients-list"
-              class="food-list"
-              style="display: grid; gap: 8px"
-            ></div>
-          </div>
-          <button
-            type="button"
-            class="btn secondary"
-            id="composite-add-ingredient"
-            style="width: 100%; margin-bottom: 10px"
-            data-i18n="addComponent"
-          >
-            ＋ Add product
-          </button>
-          </div>
-          <button
-            type="button"
-            class="btn"
-            id="composite-save-btn"
-            style="width: 100%"
-            data-i18n="saveDish"
-          >
-            Save dish
           </button>
         </div>
       </div>
@@ -7755,8 +7589,7 @@
           .slice(0, 30);
       }
       let editingIngredientId = null,
-        currentCompositeIngredients = [],
-        editingCompositeId = null;
+        currentCompositeIngredients = [];
       function sanitizeComponentList(list) {
         return (Array.isArray(list) ? list : [])
           .filter(
@@ -7943,50 +7776,6 @@
           ? `<svg class="product-is-composite" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="${t("compositeProductBadge")}" title="${t("compositeProductBadge")}"><path d="M2 14h20c0 3.4-4.5 5.8-10 5.8S2 17.4 2 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.6" cy="11" r="2.3" fill="currentColor"/><circle cx="12.3" cy="9.6" r="2.8" fill="currentColor"/><path d="M15.3 12c.1-3.3 2.1-5.5 5.4-6.1-.1 3.3-2.1 5.6-5.4 6.1z" fill="currentColor"/></svg>`
           : "";
       }
-      function openProductTypeModal() {
-        $("#product-type-modal").classList.add("open");
-        updateScrollLock();
-      }
-      function closeProductTypeModal() {
-        $("#product-type-modal").classList.remove("open");
-        updateScrollLock();
-      }
-      function openCompositeModal(p, isCatalog = false) {
-        placeCompositeIngredientsBlock(false);
-        isEditingCatalogComposite = isCatalog;
-        editingCatalogCompositeId = isCatalog && p ? p.id : null;
-        editingCompositeId = isCatalog ? null : p ? p.id : null;
-        currentCompositeIngredients = p
-          ? productComponents(p).map((c) => ({ ...c }))
-          : [];
-        $("#composite-modal-title").textContent = t(
-          isCatalog
-            ? "editCatalogProductTitle"
-            : p
-              ? "editCompositeDish"
-              : "createCompositeDish",
-        );
-        $("#composite-name").value = p ? p.name : "";
-        $("#composite-verified").checked = !!(p && p.verified);
-        $("#composite-plate").checked = isPlateComponents(
-          currentCompositeIngredients,
-        );
-        syncCompositePlateNote();
-        let hasNote = Boolean(p && typeof p.note === "string" && p.note.trim());
-        $("#composite-note-input").value =
-          p && typeof p.note === "string" ? p.note : "";
-        if (hasNote) {
-          $("#composite-note-field").classList.remove("hidden");
-          $("#composite-note-toggle").classList.add("hidden");
-        } else {
-          $("#composite-note-field").classList.add("hidden");
-          $("#composite-note-toggle").classList.remove("hidden");
-        }
-        renderCompositeIngredients();
-        updateCompositeSummary();
-        $("#composite-modal").classList.add("open");
-        updateScrollLock();
-      }
       function setPlateNote(el, plate) {
         if (!el) return;
         let key = plate ? "plateNote" : "companionPortionNote";
@@ -7994,16 +7783,7 @@
         el.textContent = t(key);
       }
       function syncCompositePlateNote() {
-        setPlateNote(
-          $("#composite-ingredients-note"),
-          $("#composite-plate").checked,
-        );
-      }
-      function closeCompositeModal() {
-        isEditingCatalogComposite = false;
-        editingCatalogCompositeId = null;
-        $("#composite-modal").classList.remove("open");
-        updateScrollLock();
+        setPlateNote($("#composite-ingredients-note"), productType === "plate");
       }
       function updateCompositeSummary() {
         syncProductCompositionView();
@@ -8044,7 +7824,7 @@
         }
         let n = (v) => Math.round((+v || 0) * 10) / 10,
           role = t(
-            $("#composite-plate").checked
+            productType === "plate"
               ? "compositionRoleFixed"
               : "compositionRoleGrows",
           );
@@ -8322,12 +8102,6 @@
       function productTypeHasAddons(type) {
         return type === "addons" || type === "mixed";
       }
-      function placeCompositeIngredientsBlock(inProduct) {
-        let block = $("#composite-ingredients-block");
-        if (!block) return;
-        if (inProduct) $("#product-composition-dish").appendChild(block);
-        else $("#composite-form").insertBefore(block, $("#composite-save-btn"));
-      }
       function renderProductComposition() {
         let section = $("#product-composition");
         if (!section) return;
@@ -8343,7 +8117,6 @@
         if (companionsField.parentElement !== $("#product-composition-body"))
           $("#product-composition-body").appendChild(companionsField);
         companionsField.classList.toggle("hidden", !addons);
-        $("#composite-plate").checked = productType === "plate";
         syncCompositePlateNote();
         $("#food-fields").classList.toggle("product-derived", dish);
       }
@@ -8819,23 +8592,6 @@
         let rm = e.target.closest("[data-companion-remove]");
         if (rm) removeProductCompanion(rm.dataset.companionRemove);
       });
-      $("#product-type-close").onclick = closeProductTypeModal;
-      $("#product-type-modal").onclick = (e) => {
-        if (e.target === $("#product-type-modal")) closeProductTypeModal();
-      };
-      $("#product-type-simple").onclick = () => {
-        $("#product-type-modal").classList.remove("open");
-        openProductModal(null);
-      };
-      $("#product-type-composite").onclick = () => {
-        $("#product-type-modal").classList.remove("open");
-        openCompositeModal(null);
-      };
-      $("#composite-modal-close").onclick = closeCompositeModal;
-      $("#composite-plate").addEventListener("change", () => {
-        syncCompositePlateNote();
-        renderCompositeIngredients();
-      });
       $("#author-support-open").onclick = () => {
         $("#author-support-modal").classList.add("open");
         updateScrollLock();
@@ -8848,9 +8604,6 @@
       $("#author-support-later").onclick = closeAuthorSupport;
       $("#author-support-modal").onclick = (e) => {
         if (e.target === $("#author-support-modal")) closeAuthorSupport();
-      };
-      $("#composite-modal").onclick = (e) => {
-        if (e.target === $("#composite-modal")) closeCompositeModal();
       };
       $("#composite-add-ingredient").onclick = () => {
         if (modalMode === "product" && $("#modal").classList.contains("open"))
@@ -9053,20 +8806,6 @@
         toast(toastT("productSaved").replace("{name}", targetName));
         return true;
       }
-      $("#composite-save-btn").onclick = () =>
-        saveCompositeDish({
-          name: $("#composite-name").value,
-          note: $("#composite-note-input").value,
-          verified: $("#composite-verified").checked,
-          plate: $("#composite-plate").checked,
-          editingId: editingCompositeId,
-          catalogId:
-            isEditingCatalogComposite && editingCatalogCompositeId
-              ? editingCatalogCompositeId
-              : null,
-          setName: (name) => ($("#composite-name").value = name),
-          close: closeCompositeModal,
-        });
       $("#product-companion-add").onclick = () => {
         if (modalMode === "product") {
           let self = editingProductId;
@@ -10127,9 +9866,7 @@
         catalogLoading = false;
       let catalogJustCopiedId = null;
       let isEditingCatalogProduct = false,
-        editingCatalogProductId = null,
-        isEditingCatalogComposite = false,
-        editingCatalogCompositeId = null;
+        editingCatalogProductId = null;
 
       function isProductInCatalog(name) {
         let k = prodKey(name);
@@ -11913,8 +11650,6 @@
           productType = productKindOf(p);
         }
         productFormStash = null;
-        $("#composite-plate").checked = productType === "plate";
-        placeCompositeIngredientsBlock(true);
         $("#product-companions-field").classList.remove("hidden");
         $("#product-companion-add").classList.remove("hidden");
         renderProductCompanions();
@@ -17832,18 +17567,6 @@
         $("#product-note-field").classList.add("hidden");
         $("#product-note-toggle").classList.remove("hidden");
       };
-      $("#composite-note-toggle").onclick = () => {
-        $("#composite-note-field").classList.remove("hidden");
-        $("#composite-note-toggle").classList.add("hidden");
-        $("#composite-note-input").focus();
-      };
-      $("#composite-note-field-delete").onclick = async () => {
-        if (!(await askConfirm(t("deleteProductNoteAsk"), t("delete")))) return;
-        $("#composite-note-input").value = "";
-        $("#composite-note-field").classList.add("hidden");
-        $("#composite-note-toggle").classList.remove("hidden");
-      };
-
       function closeInfo() {
         $("#info-modal").classList.remove("open");
         updateScrollLock();

@@ -35,7 +35,7 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     // 1. Create product opens the single product editor with a collapsed composition
     await page.click('#product-new');
     await expect(page.locator('#modal')).toHaveClass(/open/);
-    await expect(page.locator('#product-type-modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#product-type-modal')).toHaveCount(0);
     await expect(page.locator('#product-composition')).toBeHidden();
     await expect(page.locator('#product-type')).toHaveValue('simple');
     await page.fill('#food-name', 'Shawarma');
@@ -244,7 +244,7 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     // Clicking edit on Shawarma opens the product editor with its composition expanded
     await shawarmaItem.locator('[data-edit-product]').click();
     await expect(page.locator('#modal')).toHaveClass(/open/);
-    await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#composite-modal')).toHaveCount(0);
     await expect(page.locator('#product-composition-body')).toBeVisible();
     await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(2);
     await page.click('#modal-close');

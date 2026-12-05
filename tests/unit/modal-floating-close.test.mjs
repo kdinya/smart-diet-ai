@@ -16,8 +16,6 @@ const targetModals = [
   'app-users-modal',
   'info-modal',
   'modal',
-  'product-type-modal',
-  'composite-modal',
   'products-legend-modal',
   'product-note-modal',
   'author-support-modal',
