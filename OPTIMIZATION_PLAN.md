@@ -47,3 +47,9 @@
   - [x] Винесення суто бізнес-оркестрації (каталог, синхронізація) в окремі чисті модулі `js/catalog.js` та `js/sync.js` без зміни HTML-розмітки та з повною зворотною сумісністю.
   - [x] Додано unit-тести `tests/unit/catalog.test.mjs` (6 тестів) та `tests/unit/sync.test.mjs` (7 тестів).
   - [x] Оновлено PWA Service Worker `sw.js` до `smartdiet-shell-v311` з прекешуванням нових модулів для надійної офлайн-роботи.
+
+---
+
+## Наступний план
+
+Об'єднання типів продуктів ведеться окремо: [PRODUCT_UNIFICATION_PLAN.md](PRODUCT_UNIFICATION_PLAN.md).
