@@ -4,15 +4,20 @@ const MILK = '22222222-2222-4222-8222-222222222222';
 const COFFEE = '11111111-1111-4111-8111-111111111111';
 const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 3.6, carbs: 4.8 };
 
-  test('a composite dish is added by eaten grams without a portions field and keeps proportional scaling', async ({ page }) => {
+  test('a composite dish is added by portions or by its total weight and keeps proportional scaling', async ({ page }) => {
     const soup = { id: '44444444-4444-4444-8444-444444444444', name: 'Soup', grams: 200, kcal: 100, protein: 5, fat: 3, carbs: 10, components: [{ id: MILK, grams: 100 }, { id: COFFEE, grams: 100 }] };
     const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0 };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [soup, milk, coffee], foods: [], weights: [] });
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Soup')));
     await expect(page.locator('#pick-components-field .companion-portion-note')).toContainText('whole dish (bowl)');
-    await expect(page.locator('#pick-portions').locator('xpath=ancestor::div[contains(@class,"field")][1]')).toBeHidden();
+    await expect(page.locator('#pick-portions').locator('xpath=ancestor::div[contains(@class,"field")][1]')).toBeVisible();
+    await expect(page.locator('#pick-grams')).toBeHidden();
+    await expect(page.locator('#pick-total-label')).toBeVisible();
     await expect(page.locator('#pick-plate-mode')).not.toBeChecked();
+    await page.check('#pick-total-mode');
+    await expect(page.locator('#pick-grams-label')).toHaveText('Total weight, g');
     await page.fill('#pick-grams', '400');
+    await expect(page.locator('#pick-portions')).toHaveValue('2');
     await page.click('#pick-add');
     await expect.poll(() => page.evaluate(() => state.foods[0]?.grams)).toBe(400);
     expect(await page.evaluate(() => state.foods[0].components.map((c) => c.grams))).toEqual([200, 200]);
@@ -718,6 +723,7 @@ test.describe('Smoke: composite portion normalization', () => {
     }];
     await openApp(page, { prefs: BASE_PREFS, products, foods: [], weights: [] });
     await page.evaluate(() => openMealPicker(state.products[0]));
+    await page.check('#pick-total-mode');
     await page.fill('#pick-grams', '210');
     await page.click('#pick-add');
     let stored = await readStore(page);
@@ -904,8 +910,11 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await expect(page.locator('#pick-grams')).toBeHidden();
       await expect(page.locator('[data-pick-plate-total]')).toContainText('510');
       await page.locator('#pick-plate-mode').uncheck();
-      await expect(page.locator('#pick-grams')).toBeVisible();
+      await expect(page.locator('#pick-grams')).toBeHidden();
       await expect(page.locator('#pick-grams')).toHaveValue('300');
+      await expect(page.locator('#pick-portions')).toHaveValue('1');
+      await page.check('#pick-total-mode');
+      await expect(page.locator('#pick-grams')).toBeVisible();
       await page.fill('#pick-grams', '150');
       await page.click('#pick-add');
       await expect.poll(() => page.evaluate(() => state.foods[0]?.grams)).toBe(150);
@@ -946,7 +955,7 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [plateDish(false)], foods: [], weights: [] });
       await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Lunch plate')));
       await expect(page.locator('#pick-plate-label')).toContainText('Plate (My set)');
-      const order = ['#pick-dates', '#pick-meals', '#pick-plate-mode', '#pick-grams', '#pick-kcal', '#pick-components-note', '#pick-components-title', '#pick-components-list [data-component-item]', '#pick-component-add', '#pick-add'];
+      const order = ['#pick-dates', '#pick-meals', '#pick-plate-mode', '#pick-total-label', '#pick-kcal', '#pick-components-note', '#pick-components-title', '#pick-components-list [data-component-item]', '#pick-component-add', '#pick-add'];
       let prev = -1;
       for (const sel of order) {
         await expect(page.locator(sel).first()).toBeVisible();
@@ -956,6 +965,7 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       }
       await page.locator('#pick-plate-mode').check();
       await expect(page.locator('#pick-grams')).toBeHidden();
+      await expect(page.locator('#pick-total-label')).toBeHidden();
       await expect(page.locator('#pick-kcal')).toBeHidden();
       expect(await topOf(page, '#pick-plate-mode')).toBeLessThan(await topOf(page, '#pick-components-note'));
     });
