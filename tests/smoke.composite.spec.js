@@ -1158,3 +1158,39 @@ test.describe('Smoke: saving an unchanged diary entry keeps its numbers', () => 
     });
   }
 });
+
+test.describe('Smoke: product type icons and hints', () => {
+  test('each product type has its own icon in My products and its hint explains it with an example', async ({ page }) => {
+    const ing = (id, name, extra = {}) => ({ id, name, grams: 100, kcal: 100, protein: 5, fat: 2, carbs: 10, ...extra });
+    const simple = { id: 'p-simple', name: 'Banana', grams: 100, kcal: 89, protein: 1.1, fat: 0.3, carbs: 22.8 };
+    const dish = { id: 'p-dish', name: 'Borscht', grams: 200, kcal: 200, protein: 10, fat: 4, carbs: 20, components: [ing('c-1', 'Beet'), ing('c-2', 'Cabbage')] };
+    const plate = { id: 'p-plate', name: 'Breakfast set', grams: 200, kcal: 200, protein: 10, fat: 4, carbs: 20, components: [ing('c-3', 'Egg', { plate: true }), ing('c-4', 'Bread', { plate: true })] };
+    const addons = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 50 }] };
+    const mixed = { id: 'p-mixed', name: 'Oatmeal with honey', grams: 200, kcal: 200, protein: 10, fat: 4, carbs: 20, components: [ing('c-5', 'Oats'), ing('c-6', 'Milk')], companions: [{ id: MILK, grams: 10 }] };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [simple, dish, plate, addons, mixed, milk], foods: [], weights: [] });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await openView(page, 'products');
+    const item = (id) => page.locator(`#products-list .product-item[data-product-id="${id}"] .product-name`);
+    await expect(item(simple.id).locator('.product-is-composite, .product-has-companions')).toHaveCount(0);
+    await expect(item(dish.id).locator('.product-type-dish')).toHaveCount(1);
+    await expect(item(plate.id).locator('.product-type-plate')).toHaveCount(1);
+    await expect(item(plate.id).locator('.product-type-plate')).toHaveAttribute('title', 'Plate (My set)');
+    await expect(item(addons.id).locator('.product-has-companions')).toHaveCount(1);
+    await expect(item(addons.id).locator('.product-is-composite')).toHaveCount(0);
+    await expect(item(mixed.id).locator('.product-type-mixed')).toHaveCount(1);
+    await expect(item(mixed.id).locator('.product-is-composite, .product-has-companions')).toHaveCount(1);
+
+    await page.click('#product-new');
+    const hints = { simple: 'banana', dish: 'borscht', addons: 'coffee', plate: 'breakfast', mixed: 'oatmeal' };
+    for (const [type, word] of Object.entries(hints)) {
+      await chooseProductType(page, type);
+      const hint = page.locator('#product-type-hint');
+      await expect(hint).toContainText('Example');
+      await expect(hint).toContainText(word, { ignoreCase: true });
+      const box = await hint.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(360);
+    }
+    await expect(page.locator('#product-type-field .dd-opt[data-value="plate"]')).toContainText('Plate (My set)');
+  });
+});
