@@ -312,6 +312,16 @@ async function run() {
   const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
   check('Recipient receives all shared recipe components', JSON.stringify(sortKeys(r.json?.[0]?.components)) === JSON.stringify(sortKeys(recipeComponents)), describe(r));
   check('Recipient receives shared product note', r.json?.[0]?.note === 'Family recipe note', describe(r));
+  const sharedAddons = [{ id: 'addon-honey', grams: 15, on: true, item: { name: 'CI honey', grams: 100, kcal: 304, protein: 0.3, fat: 0, carbs: 82 } }];
+  r = await rest('product_shares', {
+    as: 'a', method: 'POST', prefer: 'return=representation', body: { ...shareBody(A, B, 'CI shared addons'), companions: sharedAddons },
+  });
+  const shareAddons = r.json?.[0]?.id;
+  check('Friend can receive a product with add-ons', r.status === 201 && !!shareAddons, describe(r));
+  r = await rest('product_shares', { as: 'b', query: `id=${eq(shareAddons)}&select=companions` });
+  check('Recipient receives shared add-ons', JSON.stringify(sortKeys(r.json?.[0]?.companions)) === JSON.stringify(sortKeys(sharedAddons)), describe(r));
+  r = await rest('product_shares', { as: 'b', method: 'DELETE', query: `id=${eq(shareAddons)}`, prefer: 'return=representation' });
+  check('Recipient can remove the add-on share', rows(r) === 1, describe(r));
 
   r = await rest('product_shares', { as: 'a', method: 'POST', body: shareBody(A, C, 'CI to stranger') });
   check('Cannot share with a non-friend', denied(r), describe(r));

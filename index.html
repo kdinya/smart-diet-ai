@@ -6294,10 +6294,12 @@
             en: [
               "Importing a backup now keeps dish ingredients, add-ons, verified marks and entry breakdowns.",
               "A product with ingredients and add-ons now counts the ingredients changed when it is added to a meal.",
+              "A product shared with a friend now arrives with its add-ons and correct totals.",
             ],
             uk: [
               "Імпорт резервної копії тепер зберігає інгредієнти страв, додатки, позначки перевірки та склад записів.",
               "Продукт зі складом і додатками тепер враховує змінені інгредієнти під час додавання в прийом їжі.",
+              "Продукт, надісланий другу, тепер приходить разом із додатками й правильними підсумками.",
             ],
           },
           improved: {
@@ -14954,38 +14956,43 @@
           return;
         }
         try {
-          let cols =
-              "id,from_user,to_user,name,grams,kcal,protein,fat,carbs,verified,components,note,created_at",
-            [r, sent] = await Promise.all([
-              sb
-                .from("product_shares")
-                .select(cols)
-                .eq("to_user", user.id)
-                .order("created_at", { ascending: false }),
-              sb
-                .from("product_shares")
-                .select(cols)
-                .eq("from_user", user.id)
-                .order("created_at", { ascending: false }),
-            ]);
-          if (
-            (r.error && /column.*note/i.test(r.error.message || "")) ||
-            (sent.error && /column.*note/i.test(sent.error.message || ""))
-          ) {
-            cols =
-              "id,from_user,to_user,name,grams,kcal,protein,fat,carbs,verified,components,created_at";
-            [r, sent] = await Promise.all([
-              sb
-                .from("product_shares")
-                .select(cols)
-                .eq("to_user", user.id)
-                .order("created_at", { ascending: false }),
-              sb
-                .from("product_shares")
-                .select(cols)
-                .eq("from_user", user.id)
-                .order("created_at", { ascending: false }),
-            ]);
+          let cols = [
+              "id",
+              "from_user",
+              "to_user",
+              "name",
+              "grams",
+              "kcal",
+              "protein",
+              "fat",
+              "carbs",
+              "verified",
+              "components",
+              "companions",
+              "note",
+              "created_at",
+            ],
+            load = () =>
+              Promise.all(
+                ["to_user", "from_user"].map((field) =>
+                  sb
+                    .from("product_shares")
+                    .select(cols.join(","))
+                    .eq(field, user.id)
+                    .order("created_at", { ascending: false }),
+                ),
+              ),
+            [r, sent] = await load();
+          for (let tries = 0; tries < 2; tries++) {
+            let missing = ["companions", "note"].find(
+              (name) =>
+                cols.includes(name) &&
+                (missingShareColumn(r.error, name) ||
+                  missingShareColumn(sent.error, name)),
+            );
+            if (!missing) break;
+            cols = cols.filter((name) => name !== missing);
+            [r, sent] = await load();
           }
           if (r.error) throw r.error;
           if (sent.error) throw sent.error;
@@ -15326,17 +15333,44 @@
           friendError(e);
         }
       }
-      function sharedProductPayload(p) {
-        return {
-          name: String(p.name || "")
-            .trim()
-            .slice(0, 120),
+      function missingShareColumn(error, name) {
+        let msg = String((error && error.message) || "");
+        return (
+          new RegExp("\\b" + name + "\\b", "i").test(msg) &&
+          /column|schema cache/i.test(msg)
+        );
+      }
+      function sharedProductTotals(p) {
+        let own = {
           grams: bounded(p.grams),
           kcal: bounded(p.kcal),
           protein: bounded(p.protein),
           fat: bounded(p.fat),
           carbs: bounded(p.carbs),
+        };
+        let comps = productComponents(p);
+        if (
+          !comps.length ||
+          own.kcal + own.protein + own.fat + own.carbs > 0
+        )
+          return own;
+        let tot = compositeTotals(comps);
+        return {
+          grams: own.grams || bounded(tot.grams),
+          kcal: bounded(Math.round(tot.kcal)),
+          protein: bounded(Math.round(tot.protein * 10) / 10),
+          fat: bounded(Math.round(tot.fat * 10) / 10),
+          carbs: bounded(Math.round(tot.carbs * 10) / 10),
+        };
+      }
+      function sharedProductPayload(p) {
+        return {
+          name: String(p.name || "")
+            .trim()
+            .slice(0, 120),
+          ...sharedProductTotals(p),
           verified: p.verified === true,
+          companions: buildCatalogCompanions(productCompanions(p)),
           components: productComponents(p).map((c) => ({
             id: c.id,
             name: c.name,
@@ -15367,14 +15401,15 @@
             sentTargets = [],
             failed = [];
           for (let target of targets) {
-            let r = await sb
-              .from("product_shares")
-              .insert({ from_user: user.id, to_user: target, ...product });
-            if (r.error && /column.*note/i.test(r.error.message || "")) {
-              let { note, ...noNote } = product;
-              r = await sb
-                .from("product_shares")
-                .insert({ from_user: user.id, to_user: target, ...noNote });
+            let body = { from_user: user.id, to_user: target, ...product },
+              r = await sb.from("product_shares").insert(body);
+            for (let tries = 0; tries < 2 && r.error; tries++) {
+              let missing = ["companions", "note"].find(
+                (name) => name in body && missingShareColumn(r.error, name),
+              );
+              if (!missing) break;
+              delete body[missing];
+              r = await sb.from("product_shares").insert(body);
             }
             if (r.error) {
               failed.push({ target, error: r.error });
@@ -15442,6 +15477,43 @@
       function bounded(v) {
         return Math.max(0, Math.min(10000, Number(v) || 0));
       }
+      function sharedAddonItems(share, item) {
+        let snaps = catalogAddonMap(share),
+          addonItems = [];
+        for (let c of sanitizeCompanionList(share.companions)) {
+          let snap = snaps.get(c.id);
+          if (!snap) continue;
+          let pool = state.products.concat(addonItems),
+            target = pool.find(
+              (x) =>
+                prodKey(x.name) === prodKey(snap.name) &&
+                ["grams", "kcal", "protein", "fat", "carbs"].every(
+                  (k) => Math.abs((+x[k] || 0) - snap[k]) < 0.001,
+                ),
+            );
+          if (!target) {
+            target = {
+              ...snap,
+              id: crypto.randomUUID(),
+              name: pool.some((x) => prodKey(x.name) === prodKey(snap.name))
+                ? `${snap.name} (${t("copySuffix")})`
+                : snap.name,
+              verified: false,
+              note: "",
+              companions: [],
+              components: [],
+            };
+            addonItems.push(target);
+          }
+          if (!item.companions.some((x) => x.id === target.id))
+            item.companions.push({
+              id: target.id,
+              grams: c.grams,
+              on: c.on !== false,
+            });
+        }
+        return addonItems;
+      }
       const shareBusy = new Set();
       async function resolveShare(id, accept) {
         if (shareBusy.has(id)) return;
@@ -15490,7 +15562,9 @@
               ? { note: share.note.trim().slice(0, 2000) }
               : {}),
             components: sanitizeComponentList(share.components),
+            companions: [],
           };
+          let addonItems = sharedAddonItems(share, item);
           let pre = await sb
             .from("product_shares")
             .select("id")
@@ -15502,7 +15576,11 @@
             await refreshInbox();
             return;
           }
-          if (!putProduct(item, true)) throw Error(t("storageFull"));
+          if (
+            addonItems.some((a) => !putProduct(a, true)) ||
+            !putProduct(item, true)
+          )
+            throw Error(t("storageFull"));
           await runSync(false);
           if (syncQueue.products.includes(item.id)) {
             toast(t("shareSyncPending"));
