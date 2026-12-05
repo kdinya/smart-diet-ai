@@ -12118,6 +12118,12 @@
               editingCompanions,
               catalogAddonSnap,
             ),
+            ...(productComponents(
+              catalogProducts.find((x) => x.id === editingCatalogProductId) ||
+                {},
+            ).length
+              ? { components: [] }
+              : {}),
             updated_at: new Date().toISOString(),
           };
           sb.from("catalog_products")
