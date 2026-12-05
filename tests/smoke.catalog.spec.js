@@ -283,12 +283,41 @@ test.describe('Smoke: shared product catalog', () => {
     await card.locator('.product-toggle-main').click();
     await card.locator('[data-more-product]').click();
     await card.locator('[data-edit-catalog-product]').click();
-    await expect(page.locator('#composite-modal')).toHaveClass(/open/);
-    await page.fill('#composite-name', 'Protein Bowl edited');
-    await page.locator('#composite-save-btn').click();
+    await expect(page.locator('#modal')).toHaveClass(/open/);
+    await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(1);
+    await page.fill('#food-name', 'Protein Bowl edited');
+    await page.locator('#food-save').click();
     await expect(page.locator('.toast-msg').last()).toContainText(await page.evaluate(() => toastT('catalogUpdatedSuccess').replace('{name}', 'Protein Bowl edited')));
     expect(backend.tables.catalog_products.find((product) => product.id === 'cat-composite-1')?.name).toBe('Protein Bowl edited');
     expect(backend.tables.catalog_products.find((product) => product.id === 'cat-composite-1')?.components).toHaveLength(1);
+  });
+  test('admin can turn a composite catalog product into a simple one', async ({ page }) => {
+    const backend = createBackend();
+    backend.tables.app_admins.push({ user_id: 'user-alice' });
+    backend.tables.catalog_products.push({
+      id: 'cat-composite-2', name: 'Yogurt Bowl', grams: 200, kcal: 118, protein: 20,
+      fat: 0.8, carbs: 7.2, verified: true, companions: [], note: '',
+      components: [{ id: 'component-2', name: 'Greek Yogurt', grams: 200, kcal: 118, protein: 20, fat: 0.8, carbs: 7.2, enabled: true }],
+    });
+    await mockSupabase(page, backend);
+    await startAlice(page, backend);
+    await autoConfirm(page, true);
+    await openView(page, 'products');
+    await page.locator('#catalog-toggle-btn').click();
+    const card = page.locator('#products-list .catalog-product-item').filter({ hasText: 'Yogurt Bowl' });
+    await card.locator('.product-toggle-main').click();
+    await card.locator('[data-more-product]').click();
+    await card.locator('[data-edit-catalog-product]').click();
+    const ingredient = page.locator('#composite-ingredients-list .component-card');
+    await expect(ingredient).toHaveCount(1);
+    await ingredient.locator('[data-companion-toggle]').click();
+    await ingredient.locator('[data-composite-ingredient-remove]').click();
+    await expect(ingredient).toHaveCount(0);
+    await page.locator('#food-save').click();
+    await expect(page.locator('.toast-msg').last()).toContainText(await page.evaluate(() => toastT('catalogUpdatedSuccess').replace('{name}', 'Yogurt Bowl')));
+    const saved = backend.tables.catalog_products.find((product) => product.id === 'cat-composite-2');
+    expect(saved.components).toEqual([]);
+    expect(saved.kcal).toBe(118);
   });
   test('admin update does not report success when RLS returns no changed row', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });

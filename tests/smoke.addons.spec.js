@@ -102,9 +102,12 @@ test.describe('Smoke: product add-ons', () => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [milk], foods: [], weights: [] });
     await openView(page, 'products');
     await page.click('#product-new');
-    await page.click('#product-type-simple');
     await page.fill('#food-name', 'Coffee');
     await page.fill('#food-kcal', '5');
+    await expect(page.locator('#product-companion-add')).toBeHidden();
+    await page.click('#product-composition-toggle');
+    await page.click('[data-composition-method="addons"]');
+    await expect(page.locator('#confirm-modal')).not.toHaveClass(/open/);
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Milk' }).click();
     await expect(page.locator('#product-companions-list')).toContainText('Milk');
@@ -736,11 +739,14 @@ test.describe('Smoke: product add-ons', () => {
 
     // In product editor, add-on button is visible and allows configuring saved add-ons
     await page.evaluate((b) => openProductModal(b), borsch);
+    await page.click('#product-composition-toggle');
+    await page.click('[data-composition-method="addons"]');
     await expect(page.locator('#product-companions-field')).toBeVisible();
     await expect(page.locator('#product-companion-add')).toBeVisible();
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Milk' }).click();
     await expect(page.locator('#product-companions-list')).toContainText('Milk');
+    await expect(page.locator('#product-companions-list .composition-role')).toHaveText('Fixed');
     await page.click('#food-save');
     expect(await page.evaluate(() => state.products.find((p) => p.name === 'Borsch')?.companions)).toEqual([{ id: MILK, grams: 100, on: true }]);
 
