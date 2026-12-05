@@ -909,3 +909,101 @@ test.describe('Smoke: dish ingredients sync', () => {
     expect(backend.tables.food_entries.find((row) => row.id === 'food-merge-1').components.map((c) => c.name)).toEqual(['Oats', 'Milk']);
   });
 });
+
+test.describe('Smoke: mixed product keeps both lists', () => {
+  const MILK = { id: '33333333-3333-4333-8333-333333333333', name: 'Milk', grams: 100, kcal: 60, protein: 3, fat: 3.2, carbs: 4.7, updatedAt: 1 };
+  const MIXED = {
+    id: '44444444-4444-4444-8444-444444444444',
+    name: 'Porridge mix',
+    grams: 250,
+    kcal: 300,
+    protein: 10,
+    fat: 6,
+    carbs: 50,
+    verified: true,
+    note: 'Morning bowl',
+    updatedAt: 1,
+    components: [
+      { id: 'oats-1', name: 'Oats', grams: 50, kcal: 180, protein: 6, fat: 3, carbs: 30, enabled: true },
+      { id: 'banana-1', name: 'Banana', grams: 100, kcal: 89, protein: 1.1, fat: 0.3, carbs: 23, enabled: false },
+    ],
+    companions: [{ id: MILK.id, grams: 100, on: true }],
+  };
+  const ENTRY = {
+    id: '55555555-5555-4555-8555-555555555555',
+    name: 'Porridge mix',
+    meal: 'breakfast',
+    grams: 250,
+    kcal: 300,
+    protein: 10,
+    fat: 6,
+    carbs: 50,
+    date: '2026-10-24',
+    createdAt: 1,
+    components: [
+      { id: '__base__', name: 'Porridge mix', grams: 150, kcal: 240, protein: 7, fat: 3, carbs: 45, enabled: true, isBase: true, portion: 150, baseGrams: 150 },
+      { id: MILK.id, name: 'Milk', grams: 100, kcal: 60, protein: 3, fat: 3, carbs: 5, enabled: true, baseGrams: 100 },
+    ],
+  };
+  const lists = (p) => ({
+    components: (p?.components || []).map((c) => [c.id, c.grams, c.enabled !== false]),
+    companions: (p?.companions || []).map((c) => [c.id, c.grams, c.on !== false]),
+  });
+  const expected = lists(MIXED);
+  const mine = async (page) => (await readStore(page)).products.find((p) => p.id === MIXED.id);
+  const cloud = (backend) => backend.tables.products.find((p) => p.id === MIXED.id);
+
+  test('editing, sync and backup import keep components and add-ons', async ({ page }) => {
+    await autoConfirm(page, true);
+    const backend = createBackend();
+    await mockSupabase(page, backend);
+    await openApp(page, { prefs: BASE_PREFS, foods: [ENTRY], weights: [], products: [MILK, MIXED] });
+    await connectSupabase(page);
+    await signIn(page, 'alice@example.test');
+    await expect.poll(() => lists(cloud(backend))).toEqual(expected);
+
+    await page.evaluate((id) => openCompositeModal(state.products.find((p) => p.id === id)), MIXED.id);
+    await page.click('#composite-save-btn');
+    await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
+    expect(lists(await mine(page))).toEqual(expected);
+
+    await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), MIXED.id);
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    expect(lists(await mine(page))).toEqual(expected);
+    await expect.poll(() => page.evaluate(() => syncQueue.products.length)).toBe(0);
+    expect(lists(cloud(backend))).toEqual(expected);
+
+    await openView(page, 'settings');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-data')]);
+    const exported = JSON.parse(require('fs').readFileSync(await download.path(), 'utf8'));
+    await page.setInputFiles('#import-file', backupFile(exported));
+    await expect.poll(async () => (await readStore(page)).productHistory?.some((x) => x.action === 'backup_imported')).toBe(true);
+
+    const restored = await mine(page);
+    expect(lists(restored)).toEqual(expected);
+    expect(restored.verified).toBe(true);
+    expect(restored.note).toBe('Morning bowl');
+    const entry = (await readStore(page)).foods.find((f) => f.name === ENTRY.name);
+    expect(entry.components.map((c) => [c.id, c.grams, !!c.isBase])).toEqual(ENTRY.components.map((c) => [c.id, c.grams, !!c.isBase]));
+    await expect.poll(() => lists(cloud(backend))).toEqual(expected);
+    expect(backend.tables.food_entries.find((f) => f.name === ENTRY.name)?.components?.length).toBe(2);
+  });
+
+  test('backup import links add-ons to products whose id had to change', async ({ page }) => {
+    await autoConfirm(page, true);
+    await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [] });
+    await openView(page, 'settings');
+    await page.setInputFiles('#import-file', backupFile({
+      ...IMPORT_BACKUP,
+      products: [{ ...MILK, id: 'legacy-milk' }, { ...MIXED, companions: [{ id: 'legacy-milk', grams: 100, on: false }] }],
+    }));
+    await expect.poll(async () => (await readStore(page)).products.length).toBe(2);
+    const store = await readStore(page);
+    const milk = store.products.find((p) => p.name === 'Milk');
+    const mixed = store.products.find((p) => p.id === MIXED.id);
+    expect(milk.id).not.toBe('legacy-milk');
+    expect(mixed.companions).toEqual([{ id: milk.id, grams: 100, on: false }]);
+    expect(lists(mixed).components).toEqual(expected.components);
+  });
+});

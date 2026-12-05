@@ -6414,6 +6414,14 @@
             en: "More reliable calculations for dishes, plates and products with add-ons.",
             uk: "Надійніші розрахунки страв, тарілок і продуктів із додатками.",
           },
+          fixed: {
+            en: [
+              "Importing a backup now keeps dish ingredients, add-ons, verified marks and entry breakdowns.",
+            ],
+            uk: [
+              "Імпорт резервної копії тепер зберігає інгредієнти страв, додатки, позначки перевірки та склад записів.",
+            ],
+          },
           improved: {
             en: [
               "Improved reliability of calculations and saved data for dishes, plates and products with add-ons.",
@@ -11860,6 +11868,9 @@
                     on: c.on !== false,
                   })),
                 }
+              : {}),
+            ...(Array.isArray(old?.components) && old.components.length
+              ? { components: old.components }
               : {}),
           };
         if (!putProduct(item))
@@ -20105,6 +20116,9 @@
             ...(Number.isFinite(+x.mealOrder)
               ? { mealOrder: +x.mealOrder }
               : {}),
+            ...(Array.isArray(x.components) && x.components.length
+              ? { components: sanitizeEntryComponents(x.components) }
+              : {}),
           }));
         let weights = d.weights
           .filter((x) => x && day(x.date) && num(x.value, LIM.wMax) > 0)
@@ -20226,6 +20240,7 @@
           );
         let seenP = new Set(),
           seenIds = new Set(),
+          importedIds = new Map(),
           products = (
             Array.isArray(d.products)
               ? d.products
@@ -20242,6 +20257,8 @@
                   ? x.id
                   : crypto.randomUUID();
               seenIds.add(id);
+              if (typeof x.id === "string" && x.id && !importedIds.has(x.id))
+                importedIds.set(x.id, id);
               let base = x.name.trim().slice(0, 120),
                 name = base,
                 n = 1,
@@ -20262,12 +20279,33 @@
                 protein: num(x.protein, LIM.num),
                 fat: num(x.fat, LIM.num),
                 carbs: num(x.carbs, LIM.num),
+                ...(x.verified === true ? { verified: true } : {}),
                 ...(typeof x.note === "string" && x.note.trim()
                   ? { note: x.note.trim().slice(0, 2000) }
                   : {}),
+                ...(Array.isArray(x.companions)
+                  ? { companions: x.companions }
+                  : {}),
+                ...(Array.isArray(x.components)
+                  ? { components: sanitizeComponentList(x.components) }
+                  : {}),
                 updatedAt: Date.now(),
               };
-            });
+            })
+            .map((x) =>
+              x.companions
+                ? {
+                    ...x,
+                    companions: sanitizeCompanionList(
+                      x.companions.map((c) =>
+                        c && typeof c.id === "string" && importedIds.has(c.id)
+                          ? { ...c, id: importedIds.get(c.id) }
+                          : c,
+                      ),
+                    ).filter((c) => c.id !== x.id),
+                  }
+                : x,
+            );
         let mealPlanDrafts = Array.isArray(d.mealPlanDrafts)
           ? d.mealPlanDrafts
               .filter(
