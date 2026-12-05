@@ -406,6 +406,33 @@ function calcPlateTotals(components) {
   };
 }
 
+// --- Product kind ---
+// One place that tells how a saved product is counted:
+// simple - own nutrition only; addons - main product plus fixed add-ons;
+// dish - recipe ingredients shared by portion; plate - ingredients counted as entered;
+// mixed - both ingredient and add-on lists are present.
+function productKind(product) {
+  let list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []),
+      comps = list(product && product.components),
+      addons = list(product && product.companions);
+  if (comps.length && addons.length) return 'mixed';
+  if (comps.length) return isPlateComponents(comps) ? 'plate' : 'dish';
+  if (addons.length) return 'addons';
+  return 'simple';
+}
+
+function productKindHasComponents(kind) {
+  return kind === 'dish' || kind === 'plate' || kind === 'mixed';
+}
+
+function productKindHasCompanions(kind) {
+  return kind === 'addons' || kind === 'mixed';
+}
+
+function productKindIsCompositeDish(kind) {
+  return kind === 'dish' || kind === 'plate';
+}
+
 function scaleNutrients(nutrients, baseGrams, targetGrams) {
   let base = +baseGrams > 0 ? +baseGrams : 100,
       target = +targetGrams >= 0 ? +targetGrams : base,
@@ -468,6 +495,10 @@ if (typeof window !== 'undefined') {
   window.withPlateFlag = withPlateFlag;
   window.buildPlateComponents = buildPlateComponents;
   window.calcPlateTotals = calcPlateTotals;
+  window.productKind = productKind;
+  window.productKindHasComponents = productKindHasComponents;
+  window.productKindHasCompanions = productKindHasCompanions;
+  window.productKindIsCompositeDish = productKindIsCompositeDish;
   window.scaleNutrients = scaleNutrients;
   window.scaleComponentGrams = scaleComponentGrams;
   window.planFloor = planFloor;
@@ -498,6 +529,10 @@ if (typeof module !== 'undefined' && module.exports) {
     withPlateFlag,
     buildPlateComponents,
     calcPlateTotals,
+    productKind,
+    productKindHasComponents,
+    productKindHasCompanions,
+    productKindIsCompositeDish,
     scaleNutrients,
     scaleComponentGrams,
     planFloor,

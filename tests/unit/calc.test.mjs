@@ -582,3 +582,29 @@ test('the plate flag can be set and removed without touching ingredient values',
   assert.deepEqual(cleared, comps);
   assert.equal(calc.isPlateComponents(comps), false);
 });
+
+test('productKind names every baseline product kind', () => {
+  const fixtures = require('../fixtures/products-baseline.json');
+  for (const p of fixtures.products) {
+    assert.equal(calc.productKind(p), p.kind, p.id);
+  }
+});
+
+test('productKind handles empty, missing and malformed lists', () => {
+  assert.equal(calc.productKind(null), 'simple');
+  assert.equal(calc.productKind({}), 'simple');
+  assert.equal(calc.productKind({ components: [], companions: [] }), 'simple');
+  assert.equal(calc.productKind({ components: 'x', companions: null }), 'simple');
+  assert.equal(calc.productKind({ components: [null, 5] }), 'simple');
+  assert.equal(calc.productKind({ companions: [{ id: 'a', grams: 10 }] }), 'addons');
+  assert.equal(calc.productKind({ components: [{ id: 'a', grams: 10 }] }), 'dish');
+  assert.equal(calc.productKind({ components: [{ id: 'a', grams: 10, plate: true }] }), 'plate');
+  assert.equal(calc.productKind({ components: [{ id: 'a', grams: 10, plate: true }], companions: [{ id: 'b', grams: 5 }] }), 'mixed');
+});
+
+test('product kind groups keep the current dish, add-on and mixed rules', () => {
+  const kinds = ['simple', 'addons', 'dish', 'plate', 'mixed'];
+  assert.deepEqual(kinds.filter(calc.productKindHasComponents), ['dish', 'plate', 'mixed']);
+  assert.deepEqual(kinds.filter(calc.productKindHasCompanions), ['addons', 'mixed']);
+  assert.deepEqual(kinds.filter(calc.productKindIsCompositeDish), ['dish', 'plate']);
+});

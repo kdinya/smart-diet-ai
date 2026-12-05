@@ -803,6 +803,27 @@ test.describe('Smoke: composite dish editor ingredients', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   });
 
+  test('editing a product with both ingredients and add-ons keeps its add-ons', async ({ page }) => {
+    const MIXED = '67676767-6767-4676-8676-676767676767';
+    const mixed = { id: MIXED, name: 'Bowl with sauce', grams: 200, kcal: 410, protein: 32, fat: 5, carbs: 50, components: [{ id: PITA, name: 'Pita', grams: 100, kcal: 250, protein: 8, fat: 1, carbs: 50 }, { id: CHICKEN, name: 'Chicken', grams: 100, kcal: 160, protein: 24, fat: 4, carbs: 0 }], companions: [{ id: MILK, grams: 50, on: true }] };
+    await openApp(page, { prefs: { ...BASE_PREFS, botMode: 'button', lang: 'en' }, products: [mixed, pita, chicken, milk], foods: [], weights: [] });
+    expect(await page.evaluate((id) => productKindOf(state.products.find((p) => p.id === id)), MIXED)).toBe('mixed');
+    await openView(page, 'products');
+    const item = page.locator(`#products-list .product-item[data-product-id="${MIXED}"]`);
+    await expect(item.locator('.product-is-composite')).toHaveCount(1);
+    await expect(item.locator('.product-has-companions')).toHaveCount(1);
+    await item.locator('.product-toggle-main').first().click();
+    await item.locator('[data-more-product]').click();
+    await item.locator('[data-edit-product]').click();
+    await expect(page.locator('#composite-modal')).toHaveClass(/open/);
+    await page.click('#composite-save-btn');
+    await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
+    await expect.poll(() => page.evaluate((id) => {
+      const p = state.products.find((x) => x.id === id);
+      return p ? { companions: p.companions, components: p.components.map((c) => c.id) } : null;
+    }, MIXED)).toEqual({ companions: [{ id: MILK, grams: 50, on: true }], components: [PITA, CHICKEN] });
+  });
+
   test.describe('plate mode', () => {
     const RICE = '55555555-5555-4555-8555-555555555555';
     const BEEF = '66666666-6666-4666-8666-666666666666';
