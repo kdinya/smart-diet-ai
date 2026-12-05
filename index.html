@@ -4879,7 +4879,7 @@
               ><select id="pick-portions"></select>
             </div>
             <div class="field">
-              <label data-i18n="amountG">Amount, g</label
+              <label id="pick-grams-label" for="pick-grams" data-i18n="amountG">Amount, g</label
               ><input
                 id="pick-grams"
                 type="number"
@@ -4888,6 +4888,16 @@
               />
             </div>
           </div>
+          <label
+            class="auto-calc hidden"
+            id="pick-total-label"
+            data-plate-hide
+            style="margin: 0 0 12px"
+            ><input type="checkbox" id="pick-total-mode" /><span
+              data-i18n="enterTotalWeight"
+              >Enter the total weight</span
+            ></label
+          >
           <p
             class="muted"
             id="pick-hint"
@@ -6491,19 +6501,23 @@
           fixed: {
             en: [
               "Importing a backup now keeps dish ingredients, add-ons, verified marks and entry breakdowns.",
+              "A product with ingredients and add-ons now counts the ingredients changed when it is added to a meal.",
             ],
             uk: [
               "Імпорт резервної копії тепер зберігає інгредієнти страв, додатки, позначки перевірки та склад записів.",
+              "Продукт зі складом і додатками тепер враховує змінені інгредієнти під час додавання в прийом їжі.",
             ],
           },
           improved: {
             en: [
               "Improved reliability of calculations and saved data for dishes, plates and products with add-ons.",
               "Products, dishes, plates and products with add-ons are now created and edited in one product window with a collapsible Composition section.",
+              "Dishes and products with add-ons are added to a meal by portions, with a switch to enter the total weight; changing an add-on or an ingredient keeps the portions.",
             ],
             uk: [
               "Покращено надійність розрахунків і збереження даних страв, тарілок і продуктів із додатками.",
               "Продукти, страви, тарілки й продукти з додатками тепер створюються й редагуються в одному вікні продукту з розділом «Склад», що згортається.",
+              "Страви й продукти з додатками додаються в прийом їжі порціями з перемикачем «Ввести загальну вагу»; зміна додатка чи інгредієнта не змінює порцій.",
             ],
           },
         },
@@ -8769,6 +8783,7 @@
         pickCompanionSel.set(id, { on: false, removed: true, grams: 0 });
         openCompanions.delete(id);
         renderPickCompanions();
+        syncPickTotal();
       }
       async function removeProductCompanion(id) {
         let item = companionProduct(id),
@@ -8826,6 +8841,7 @@
           productNoteBadge(pickProductSource || pickProduct);
         renderPickCompanions();
         renderPickComponents();
+        syncPickAmountUi();
       }
       $("#product-companions-list").addEventListener("input", (e) =>
         onCompanionGramsInput($("#product-companions-list"), e),
@@ -9177,11 +9193,41 @@
             { totalGrams: targetG, plate: false },
           );
         return calcProductEntry(
-          { ...p, grams: pickPortionBase(p), components: [], companions: [] },
+          { ...p, ...pickRecipeBase(p), components: [], companions: [] },
           { totalGrams: targetG },
         );
       }
+      function pickComponentsEdited(p) {
+        let orig = productComponents(p || {});
+        if (!orig.length) return false;
+        let cur = getPickActiveComps();
+        if (cur.length !== orig.length) return true;
+        return orig.some((o) => {
+          let c = cur.find((x) => x.id === o.id);
+          return (
+            !c ||
+            Math.abs((+c.grams || 0) - (+o.grams || 0)) > 0.001 ||
+            (c.enabled !== false) !== (o.enabled !== false)
+          );
+        });
+      }
+      // A product with ingredients and add-ons keeps its saved numbers until an
+      // ingredient is changed for this entry; then its portion is counted from
+      // the changed ingredients, the same share of the dish as a recipe dish.
+      function pickRecipeBase(p) {
+        let base = pickPortionBase(p);
+        if (!pickComponentsEdited(p)) return { grams: base };
+        let n = calcCompositeNutrients(getPickActiveComps(), base);
+        return {
+          grams: base,
+          kcal: n.kcal,
+          protein: n.protein,
+          fat: n.fat,
+          carbs: n.carbs,
+        };
+      }
       let pickProductSource = null,
+        pickTotalMode = false,
         pickActiveComponents = [],
         pickComponentGrams = new Map(),
         pickComponentEnabled = new Map(),
@@ -9296,7 +9342,10 @@
                 ? productComponents(src)
                 : [];
         $("#pick-components-field").classList.toggle("hidden", !comps.length);
-        $("#pick-plate-label").classList.toggle("hidden", !comps.length);
+        $("#pick-plate-label").classList.toggle(
+          "hidden",
+          !comps.length || !pickIsCompositeDish(),
+        );
         if (!comps.length) {
           $("#pick-components-list").innerHTML = "";
           $("#pick-meal-pane").classList.remove("is-plate-entry");
@@ -9356,7 +9405,7 @@
           let currentComps = getPickActiveComps();
           let nutrients = calcCompositeNutrients(currentComps, targetG);
           updatePickNutrientFields(nutrients);
-        }
+        } else refreshPickRecipePart();
         pickHint();
       });
       $("#pick-components-list").addEventListener("change", (e) => {
@@ -9381,16 +9430,18 @@
           let currentComps = getPickActiveComps();
           let nutrients = calcCompositeNutrients(currentComps, targetG);
           updatePickNutrientFields(nutrients);
-        }
+        } else refreshPickRecipePart();
         pickHint();
       });
       $("#pick-plate-mode").addEventListener("change", (e) => {
         pickPlateMode = e.target.checked;
         renderPickComponents();
+        syncPickAmountUi();
         if (pickPlateMode) return;
         let bowl = calcPlateTotals(getPickActiveComps()).grams,
           base = pickPortionBase(pickProductSource);
         pickN = base > 0 && bowl > 0 ? Math.round((bowl / base) * 100) / 100 : 1;
+        fillPortionSelect($("#pick-portions"), pickN);
         $("#pick-grams").value = calcFmt("grams", bowl);
         updatePickNutrientFields(
           calcCompositeNutrients(getPickActiveComps(), bowl),
@@ -9407,7 +9458,10 @@
           base = pickPortionBase(pickProductSource),
           n = calcCompositeNutrients(comps, g);
         $("#pick-grams").value = calcFmt("grams", g);
-        if (base > 0) pickN = Math.round((g / base) * 100) / 100;
+        if (base > 0) {
+          pickN = Math.round((g / base) * 100) / 100;
+          fillPortionSelect($("#pick-portions"), pickN);
+        }
         $("#pick-protein").value = calcFmt("protein", n.protein);
         $("#pick-fat").value = calcFmt("fat", n.fat);
         $("#pick-carbs").value = calcFmt("carbs", n.carbs);
@@ -11971,12 +12025,62 @@
           Math.round((+p.kcal || 0) * n),
         );
       }
+      function pickRecipeKind() {
+        let kind = pickProductSource ? productKindOf(pickProductSource) : "simple";
+        return kind !== "simple" && !pickIsPlate();
+      }
+      // Grams that are added to the entry as they are, whatever the portions:
+      // the enabled add-ons of a product with add-ons.
+      function pickFixedGrams() {
+        if (!pickProduct || !productKindHasCompanions(productKindOf(pickProduct)))
+          return 0;
+        return productCompanions(pickProduct).reduce((sum, c) => {
+          let sel = pickCompanionSel.get(c.id);
+          if (sel?.removed) return sum;
+          let on = sel ? sel.on !== false : c.on !== false,
+            g = sel && sel.grams != null ? +sel.grams : +c.grams;
+          return on && g > 0 ? sum + g : sum;
+        }, 0);
+      }
+      function syncPickAmountUi() {
+        let recipe = pickRecipeKind(),
+          showGrams = !recipe || pickTotalMode;
+        $("#pick-total-label").classList.toggle("hidden", !recipe);
+        $("#pick-total-mode").checked = recipe && pickTotalMode;
+        $("#pick-grams").closest(".field").classList.toggle("hidden", !showGrams);
+        let label = $("#pick-grams-label"),
+          key = recipe ? "totalWeightG" : "amountG";
+        label.dataset.i18n = key;
+        label.textContent = t(key);
+      }
+      function pickTotalGrams() {
+        let base = pickPortionBase(pickProductSource),
+          g = Math.round((base * pickN + pickFixedGrams()) * 10) / 10;
+        return g > 0 ? g : 0;
+      }
+      // Changing an add-on or an ingredient never changes the portions; only the
+      // total weight shown for them follows.
+      function syncPickTotal() {
+        if (!pickProductSource || pickIsPlate()) return;
+        if (!productKindHasCompanions(productKindOf(pickProduct || pickProductSource)))
+          return;
+        let g = pickTotalGrams();
+        $("#pick-grams").value = g > 0 ? calcFmt("grams", g) : "";
+      }
+      function refreshPickRecipePart() {
+        if (!pickProductSource || pickIsPlate()) return;
+        let base = pickPortionBase(pickProductSource);
+        updatePickNutrientFields(
+          pickEntryNutrients(Math.round(base * pickN * 10) / 10),
+        );
+      }
       function setPickPortions(n) {
         pickN = n;
         fillPortionSelect($("#pick-portions"), n);
         let base = pickPortionBase(pickProductSource);
-        let targetG = Math.round(base * n * 10) / 10;
-        $("#pick-grams").value = targetG > 0 ? calcFmt("grams", targetG) : "";
+        let targetG = Math.round(base * n * 10) / 10,
+          totalG = Math.round((targetG + pickFixedGrams()) * 10) / 10;
+        $("#pick-grams").value = totalG > 0 ? calcFmt("grams", totalG) : "";
         if (pickProductSource) updatePickNutrientFields(pickEntryNutrients(targetG));
         if (pickIsPlate()) updatePickPlateCalc();
         pickHint();
@@ -12022,16 +12126,12 @@
               `<button type="button" class="btn${m === pickMeal ? "" : " secondary"}" data-pick-meal="${m}">${t(m)}</button>`,
           )
           .join("");
-        let isCompDish = productKindIsCompositeDish(productKindOf(p));
-        $("#pick-portions")
-          .closest(".field")
-          .classList.toggle("hidden", isCompDish);
-        $("#pick-grams")
-          .closest(".field")
-          .classList.remove("hidden");
-        setPickPortions(1);
+        pickTotalMode = false;
+        $("#pick-portions").closest(".field").classList.remove("hidden");
         renderPickCompanions();
+        setPickPortions(1);
         renderPickComponents();
+        syncPickAmountUi();
         openPick();
       }
       let pickOpenAddons = new Set();
@@ -18105,15 +18205,30 @@
       $("#pick-grams").addEventListener("input", () => {
         if (pickIsPlate()) return;
         let base = pickPortionBase(pickProductSource),
-          g = +$("#pick-grams").value;
-        if (base > 0 && g > 0) {
-          pickN = Math.round((g / base) * 100) / 100;
+          total = +$("#pick-grams").value,
+          fixed = pickFixedGrams(),
+          g = fixed > 0 ? Math.max(0, total - fixed) : total;
+        if (base > 0 && total > 0) {
+          pickN =
+            fixed > 0
+              ? calcPortionsFromTotalGrams(total, fixed, base)
+              : Math.round((total / base) * 100) / 100;
           fillPortionSelect($("#pick-portions"), pickN);
         }
         if (pickIsCompositeDish() || (pickProductSource && g > 0))
           updatePickNutrientFields(pickEntryNutrients(g));
         pickHint();
       });
+      $("#pick-total-mode").addEventListener("change", (e) => {
+        pickTotalMode = e.target.checked;
+        syncPickAmountUi();
+        if (pickTotalMode) $("#pick-grams").focus();
+      });
+      ["input", "change", "click"].forEach((ev) =>
+        $("#pick-companions-list").addEventListener(ev, () =>
+          setTimeout(syncPickTotal),
+        ),
+      );
       $("#pick-add").onclick = async () => {
         let p = pickProductSource || pickProduct,
           n = pickN,
@@ -18255,6 +18370,7 @@
           let entry = calcProductEntry(
             {
               ...p,
+              ...(comps.length ? pickRecipeBase(p) : {}),
               components: [],
               companions: activeAddons.map(({ item, ...c }) => c),
             },

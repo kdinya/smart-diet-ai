@@ -1014,3 +1014,79 @@ test.describe('Smoke: product add-ons', () => {
     await expect(page.locator('#pick-companions-field .companion-portion-note')).toContainText('do not depend on the number of portions');
   });
 });
+
+test.describe('Smoke: single meal add window', () => {
+  const MILK = '22222222-2222-4222-8222-222222222222';
+  const COFFEE = '11111111-1111-4111-8111-111111111111';
+  const RICE = '55555555-5555-4555-8555-555555555555';
+  const BEEF = '66666666-6666-4666-8666-666666666666';
+  const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 3.6, carbs: 4.8 };
+  const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 50 }] };
+  const rice = { id: RICE, name: 'Rice', grams: 100, kcal: 130, protein: 2.5, fat: 0.5, carbs: 28 };
+  const beef = { id: BEEF, name: 'Beef', grams: 100, kcal: 250, protein: 26, fat: 15, carbs: 0 };
+  const bowl = { id: 'mixed-bowl', name: 'Bowl', grams: 200, kcal: 380, protein: 28.5, fat: 15.5, carbs: 28, components: [{ id: RICE, grams: 100 }, { id: BEEF, grams: 100 }], companions: [{ id: MILK, grams: 50 }] };
+
+  test('a simple product shows portions and grams without the total weight switch', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [milk], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Milk')));
+    await expect(page.locator('#pick-grams')).toBeVisible();
+    await expect(page.locator('#pick-grams-label')).toHaveText('Amount, g');
+    await expect(page.locator('#pick-total-label')).toBeHidden();
+    await expect(page.locator('#pick-modal #product-calc-buttons, #pick-modal [id*="clipboard"]')).toHaveCount(0);
+  });
+
+  test('the total weight of a product with add-ons gives the portions without counting the add-ons twice', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [coffee, milk], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Coffee')));
+    await expect(page.locator('#pick-grams')).toBeHidden();
+    await page.check('#pick-total-mode');
+    await expect(page.locator('#pick-grams')).toHaveValue('150');
+    await page.fill('#pick-grams', '350');
+    await expect(page.locator('#pick-portions')).toHaveValue('3');
+    // changing an add-on keeps the portions; only the total follows
+    await page.locator('#pick-companions-list [data-companion-toggle="' + MILK + '"]').click();
+    await page.locator('#pick-companions-list input[data-companion-grams="' + MILK + '"]').fill('100');
+    await expect(page.locator('#pick-portions')).toHaveValue('3');
+    await expect(page.locator('#pick-grams')).toHaveValue('400');
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.grams, f.portions]))).toEqual([[400, 3]]);
+    expect(await page.evaluate(() => state.foods[0].components.map((c) => [c.id, c.grams]))).toEqual([['__base__', 300], [MILK, 100]]);
+  });
+
+  test('a product with ingredients and add-ons keeps its numbers unless an ingredient is changed for this entry', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [bowl, rice, beef, milk], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Bowl')));
+    await expect(page.locator('#pick-plate-label')).toBeHidden();
+    await expect(page.locator('#pick-total-label')).toBeVisible();
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.grams, f.kcal]))).toEqual([[250, 412]]);
+
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Bowl')));
+    await page.locator('#pick-components-list [data-companion-toggle="' + RICE + '"]').click();
+    await page.locator('#pick-components-list [data-component-grams="' + RICE + '"]').fill('200');
+    await expect(page.locator('#pick-portions')).toHaveValue('1');
+    await expect(page.locator('#pick-kcal')).toHaveValue('340');
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.length)).toBe(2);
+    expect(await page.evaluate(() => [state.foods[1].grams, state.foods[1].kcal])).toEqual([250, 372]);
+    expect(await page.evaluate(() => state.products[0].components.map((c) => c.grams))).toEqual([100, 100]);
+  });
+
+  test('the add window fits portions and the total weight switch at 360px in Ukrainian', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 760 });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: [coffee, milk], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Coffee')));
+    await expect(page.locator('#pick-total-label')).toContainText('Ввести загальну вагу');
+    await page.check('#pick-total-mode');
+    await expect(page.locator('#pick-grams-label')).toHaveText('Загальна вага, г');
+    const overflow = await page.evaluate(() => {
+      const box = document.querySelector('#pick-modal .modal, #pick-modal').getBoundingClientRect();
+      return ['#pick-total-label', '#pick-grams', '#pick-add'].some((sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return r.left < box.left - 1 || r.right > box.right + 1;
+      }) || document.documentElement.scrollWidth > window.innerWidth;
+    });
+    expect(overflow).toBe(false);
+  });
+});
+
