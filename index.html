@@ -9220,8 +9220,25 @@
             : c.enabled !== false,
         }));
       }
+      function foodComponentOverrides() {
+        let ov = {};
+        foodComponents.forEach((c) => {
+          let o = {};
+          if (foodComponentGrams.has(c.id)) o.grams = foodComponentGrams.get(c.id);
+          if (foodComponentEnabled.has(c.id))
+            o.enabled = foodComponentEnabled.get(c.id);
+          ov[c.id] = o;
+        });
+        return ov;
+      }
+      function foodDishEntry(targetG, plate = false) {
+        return calcProductEntry(
+          { components: foodComponents },
+          { totalGrams: targetG, plate, overrides: foodComponentOverrides() },
+        );
+      }
       function updateFoodPlateCalc() {
-        let tot = calcPlateTotals(foodPlateSources());
+        let tot = foodDishEntry(0, true);
         $("#food-grams").value = calcFmt("grams", tot.grams);
         $("#food-kcal").value = calcFmt("kcal", tot.kcal);
         $("#food-protein").value = calcFmt("protein", tot.protein);
@@ -9231,9 +9248,9 @@
         calcSnapshot();
       }
       function updateFoodCompositeCalc(targetG) {
-        let nutrients = calcCompositeNutrients(
-          buildPlateComponents(foodPlateSources()),
-          targetG,
+        let nutrients = calcProductEntry(
+          { components: buildPlateComponents(foodPlateSources()) },
+          { totalGrams: targetG, plate: false },
         );
         $("#food-grams").value = calcFmt("grams", nutrients.grams);
         $("#food-kcal").value = calcFmt("kcal", nutrients.kcal);
@@ -9437,17 +9454,7 @@
         if (isCompEntry) {
           let base = portionBase();
           let targetG = +$("#food-grams").value || (base * modalFoodPortions) || base;
-          let currentComps = foodComponents.map((item) => ({
-            ...item,
-            baseGrams: +item.baseGrams > 0 ? +item.baseGrams : (+item.grams > 0 ? +item.grams : 0),
-            baseKcal: Number.isFinite(+item.baseKcal) ? +item.baseKcal : (+item.kcal || 0),
-            baseProtein: Number.isFinite(+item.baseProtein) ? +item.baseProtein : (+item.protein || 0),
-            baseFat: Number.isFinite(+item.baseFat) ? +item.baseFat : (+item.fat || 0),
-            baseCarbs: Number.isFinite(+item.baseCarbs) ? +item.baseCarbs : (+item.carbs || 0),
-            grams: foodComponentGrams.has(item.id) ? foodComponentGrams.get(item.id) : item.grams,
-            enabled: foodComponentEnabled.has(item.id) ? foodComponentEnabled.get(item.id) : item.enabled !== false,
-          }));
-          let nutrients = calcCompositeNutrients(currentComps, targetG);
+          let nutrients = foodDishEntry(targetG);
           $("#food-kcal").value = calcFmt("kcal", nutrients.kcal);
           $("#food-protein").value = calcFmt("protein", nutrients.protein);
           $("#food-fat").value = calcFmt("fat", nutrients.fat);
@@ -9499,17 +9506,7 @@
         if (isCompEntry) {
           let base = portionBase();
           let targetG = +$("#food-grams").value || (base * modalFoodPortions) || base;
-          let currentComps = foodComponents.map((item) => ({
-            ...item,
-            baseGrams: +item.baseGrams > 0 ? +item.baseGrams : (+item.grams > 0 ? +item.grams : 0),
-            baseKcal: Number.isFinite(+item.baseKcal) ? +item.baseKcal : (+item.kcal || 0),
-            baseProtein: Number.isFinite(+item.baseProtein) ? +item.baseProtein : (+item.protein || 0),
-            baseFat: Number.isFinite(+item.baseFat) ? +item.baseFat : (+item.fat || 0),
-            baseCarbs: Number.isFinite(+item.baseCarbs) ? +item.baseCarbs : (+item.carbs || 0),
-            grams: foodComponentGrams.has(item.id) ? foodComponentGrams.get(item.id) : item.grams,
-            enabled: foodComponentEnabled.has(item.id) ? foodComponentEnabled.get(item.id) : item.enabled !== false,
-          }));
-          let nutrients = calcCompositeNutrients(currentComps, targetG);
+          let nutrients = foodDishEntry(targetG);
           $("#food-kcal").value = calcFmt("kcal", nutrients.kcal);
           $("#food-protein").value = calcFmt("protein", nutrients.protein);
           $("#food-fat").value = calcFmt("fat", nutrients.fat);
@@ -11523,17 +11520,7 @@
             modalFoodPortions = Math.round((g / base) * 100) / 100;
             fillPortionSelect($("#food-portions"), modalFoodPortions);
           }
-          let currentComps = foodComponents.map((c) => ({
-            ...c,
-            baseGrams: +c.baseGrams > 0 ? +c.baseGrams : (+c.grams > 0 ? +c.grams : 0),
-            baseKcal: Number.isFinite(+c.baseKcal) ? +c.baseKcal : (+c.kcal || 0),
-            baseProtein: Number.isFinite(+c.baseProtein) ? +c.baseProtein : (+c.protein || 0),
-            baseFat: Number.isFinite(+c.baseFat) ? +c.baseFat : (+c.fat || 0),
-            baseCarbs: Number.isFinite(+c.baseCarbs) ? +c.baseCarbs : (+c.carbs || 0),
-            grams: foodComponentGrams.has(c.id) ? foodComponentGrams.get(c.id) : c.grams,
-            enabled: foodComponentEnabled.has(c.id) ? foodComponentEnabled.get(c.id) : c.enabled !== false,
-          }));
-          let nutrients = calcCompositeNutrients(currentComps, g);
+          let nutrients = foodDishEntry(g);
           $("#food-kcal").value = calcFmt("kcal", nutrients.kcal);
           $("#food-protein").value = calcFmt("protein", nutrients.protein);
           $("#food-fat").value = calcFmt("fat", nutrients.fat);
@@ -11572,17 +11559,7 @@
           let base = portionBase();
           let targetG = Math.round(base * n * 10) / 10;
           $("#food-grams").value = calcFmt("grams", targetG);
-          let currentComps = foodComponents.map((c) => ({
-            ...c,
-            baseGrams: +c.baseGrams > 0 ? +c.baseGrams : (+c.grams > 0 ? +c.grams : 0),
-            baseKcal: Number.isFinite(+c.baseKcal) ? +c.baseKcal : (+c.kcal || 0),
-            baseProtein: Number.isFinite(+c.baseProtein) ? +c.baseProtein : (+c.protein || 0),
-            baseFat: Number.isFinite(+c.baseFat) ? +c.baseFat : (+c.fat || 0),
-            baseCarbs: Number.isFinite(+c.baseCarbs) ? +c.baseCarbs : (+c.carbs || 0),
-            grams: foodComponentGrams.has(c.id) ? foodComponentGrams.get(c.id) : c.grams,
-            enabled: foodComponentEnabled.has(c.id) ? foodComponentEnabled.get(c.id) : c.enabled !== false,
-          }));
-          let nutrients = calcCompositeNutrients(currentComps, targetG);
+          let nutrients = foodDishEntry(targetG);
           $("#food-kcal").value = calcFmt("kcal", nutrients.kcal);
           $("#food-protein").value = calcFmt("protein", nutrients.protein);
           $("#food-fat").value = calcFmt("fat", nutrients.fat);
@@ -17941,68 +17918,37 @@
           let activeAddons = addons.filter(
             (c) => !pickCompanionSel.get(c.id)?.removed,
           );
-          let baseG = r(p.grams),
-            baseK = Math.round((+p.kcal || 0) * n),
-            baseP = r(p.protein),
-            baseF = r(p.fat),
-            baseC = r(p.carbs);
-          let baseComp = {
-            id: "__base__",
-            name: p.name,
-            grams: baseG,
-            kcal: baseK,
-            protein: baseP,
-            fat: baseF,
-            carbs: baseC,
-            enabled: true,
-            isBase: true,
-            portion: n,
-            baseGrams: +p.grams || 100,
-          };
-          let addonComps = activeAddons.map((c) => {
-            let item = companionProduct(c.id),
-              sel = pickCompanionSel.get(c.id),
-              g = sel?.grams ?? c.grams,
-              on = sel ? !!sel.on : true,
-              f = (+item.grams || 0) > 0 ? g / item.grams : 1,
-              cr = (v) => Math.round((+v || 0) * f * 10) / 10;
-            return {
-              id: c.id,
-              name: item.name,
-              grams: Math.round(g * 10) / 10,
-              kcal: Math.round((+item.kcal || 0) * f),
-              protein: cr(item.protein),
-              fat: cr(item.fat),
-              carbs: cr(item.carbs),
-              enabled: on,
-              baseGrams: Math.round(g * 10) / 10,
-            };
-          });
-          let tg = baseG,
-            tk = baseK,
-            tp = baseP,
-            tf = baseF,
-            tc = baseC;
-          addonComps.forEach((c) => {
-            if (c.enabled) {
-              tg += c.grams;
-              tk += c.kcal;
-              tp += c.protein;
-              tf += c.fat;
-              tc += c.carbs;
-            }
-          });
+          let entry = calcProductEntry(
+            {
+              ...p,
+              components: [],
+              companions: activeAddons.map(({ item, ...c }) => c),
+            },
+            {
+              portions: n,
+              lookup: companionProduct,
+              overrides: Object.fromEntries(
+                activeAddons.map((c) => {
+                  let sel = pickCompanionSel.get(c.id);
+                  return [
+                    c.id,
+                    { grams: sel?.grams ?? c.grams, enabled: sel ? !!sel.on : true },
+                  ];
+                }),
+              ),
+            },
+          );
           let main = await addFood({
             name: p.name,
             meal: pickMeal,
-            grams: Math.round(tg * 10) / 10,
-            kcal: Math.round(tk),
-            protein: Math.round(tp * 10) / 10,
-            fat: Math.round(tf * 10) / 10,
-            carbs: Math.round(tc * 10) / 10,
+            grams: entry.grams,
+            kcal: entry.kcal,
+            protein: entry.protein,
+            fat: entry.fat,
+            carbs: entry.carbs,
             date: dStr,
             portions: n,
-            components: [baseComp, ...addonComps],
+            components: entry.components,
           });
           if (!main) return;
           closePick();
@@ -18151,7 +18097,10 @@
             });
             let savedComponents = foodComponents.length
               ? isCompEntry
-                ? scaleCompositeComponents(currentComps, targetG)
+                ? calcProductEntry(
+                    { components: currentComps },
+                    { totalGrams: targetG, plate: false },
+                  ).components
                 : foodEntryHasBase()
                   ? buildEntryComponentsForSave(foodComponentItems(), portions)
                   : normalizeFoodComponentsForEntry(
@@ -18164,8 +18113,8 @@
                 ? previous.components
                 : null;
             if (isFoodPlateEntry()) {
-              savedComponents = buildPlateComponents(foodPlateSources());
-              let plateTot = calcPlateTotals(savedComponents);
+              let plateTot = foodDishEntry(0, true);
+              savedComponents = plateTot.components;
               ["grams", "kcal", "protein", "fat", "carbs"].forEach(
                 (k) => (data[k] = plateTot[k]),
               );
@@ -18239,7 +18188,7 @@
           }));
           let savedComponents = foodComponents.length
             ? isCompEntry
-              ? scaleCompositeComponents(currentComps, targetG)
+              ? foodDishEntry(targetG).components
               : foodEntryHasBase()
                 ? buildEntryComponentsForSave(foodComponentItems(), portions)
                 : normalizeFoodComponentsForEntry(
@@ -18250,8 +18199,8 @@
                   )
             : null;
           if (isFoodPlateEntry()) {
-            savedComponents = buildPlateComponents(foodPlateSources());
-            let plateTot = calcPlateTotals(savedComponents);
+            let plateTot = foodDishEntry(0, true);
+            savedComponents = plateTot.components;
             ["grams", "kcal", "protein", "fat", "carbs"].forEach(
               (k) => (data[k] = plateTot[k]),
             );

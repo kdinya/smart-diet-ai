@@ -660,3 +660,38 @@ test('calcProductEntry add-ons: overrides, missing products and entered total we
   const noAddon = calc.calcProductEntry(bread, { portions: 1, lookup, overrides: { butter: { enabled: false } } });
   assert.deepEqual([noAddon.grams, noAddon.kcal], [30, 75]);
 });
+
+test('calcProductEntry add-ons: the total kcal is rounded once, not summed from rounded parts', () => {
+  const items = {
+    milk: { name: 'Milk', grams: 100, kcal: 61, protein: 3.2, fat: 3.3, carbs: 4.7 },
+    sugar: { name: 'Sugar', grams: 100, kcal: 387, protein: 0, fat: 0, carbs: 99.8 },
+  };
+  const coffee = {
+    name: 'Coffee', grams: 100, kcal: 2.3, protein: 0.3, fat: 0, carbs: 0,
+    companions: [{ id: 'milk', grams: 30 }, { id: 'sugar', grams: 5 }],
+  };
+  const got = calc.calcProductEntry(coffee, { portions: 1.5, lookup: (id) => items[id] || null });
+  // 3.45 + 18.3 + 19.35 = 41.1; adding the rounded parts (3 + 18 + 19) would give 40.
+  assert.equal(got.kcal, 41);
+  assert.equal(got.grams, 185);
+  assert.deepEqual(got.components.map((c) => [c.id, c.grams, c.kcal, c.portion]),
+    [['__base__', 150, 3.5, 1.5], ['milk', 30, 18.3, undefined], ['sugar', 5, 19.4, undefined]]);
+});
+
+test('calcProductEntry dish with entry overrides matches the recipe calculation', () => {
+  const comps = [
+    { id: 'a', name: 'A', grams: 120, baseGrams: 120, baseKcal: 150, baseProtein: 4, baseFat: 1, baseCarbs: 30, kcal: 150 },
+    { id: 'b', name: 'B', grams: 80, baseGrams: 80, baseKcal: 40, baseProtein: 1, baseFat: 0, baseCarbs: 8, kcal: 40 },
+  ];
+  const overrides = { a: { grams: 90 }, b: { enabled: false } };
+  const manual = comps.map((c) => ({ ...c, grams: overrides[c.id].grams ?? c.grams, enabled: overrides[c.id].enabled ?? true }));
+  const got = calc.calcProductEntry({ components: comps }, { totalGrams: 250, plate: false, overrides });
+  const want = calc.calcCompositeNutrients(manual, 250);
+  assert.deepEqual([got.grams, got.kcal, got.protein, got.fat, got.carbs],
+    [want.grams, want.kcal, want.protein, want.fat, want.carbs]);
+  assert.deepEqual(got.components, calc.scaleCompositeComponents(manual, 250));
+  const plate = calc.calcProductEntry({ components: comps }, { plate: true, overrides });
+  assert.deepEqual(plate.components, calc.buildPlateComponents(manual));
+  const pt = calc.calcPlateTotals(plate.components);
+  assert.deepEqual([plate.grams, plate.kcal, plate.protein], [pt.grams, pt.kcal, pt.protein]);
+});
