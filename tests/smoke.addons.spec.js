@@ -204,6 +204,28 @@ test.describe('Smoke: product add-ons', () => {
     await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.kcal]))).toEqual([['Porridge with honey', 319]]);
   });
 
+  test('a dish with add-ons saved without numbers is counted from its ingredients', async ({ page }) => {
+    const honey = { id: 'p-honey', name: 'Honey', grams: 100, kcal: 304, protein: 0.3, fat: 0, carbs: 82 };
+    const porridge = {
+      id: 'p-porridge', name: 'Porridge with honey', grams: 250, kcal: 0, protein: 0, fat: 0, carbs: 0,
+      companions: [{ id: 'p-honey', grams: 10, on: true }],
+      components: [
+        { id: 'i-oats', name: 'Oats', grams: 50, kcal: 185, protein: 6.5, fat: 3.5, carbs: 30, enabled: true },
+        { id: 'i-milk', name: 'Milk', grams: 200, kcal: 104, protein: 6, fat: 5, carbs: 9.4, enabled: true },
+      ],
+    };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [porridge, honey], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.id === 'p-porridge')));
+    await expect(page.locator('#pick-kcal')).toHaveValue('289');
+    const total = page.locator('#pick-entry-total [data-pick-entry-total] strong');
+    await expect(total).toHaveText('319');
+    await page.evaluate(() => setPickPortions(1.5));
+    await expect(total).toHaveText('464');
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.grams, f.kcal]))).toEqual([['Porridge with honey', 385, 464]]);
+    expect(await page.evaluate(() => state.products.find((p) => p.id === 'p-porridge').kcal)).toBe(0);
+  });
+
   test('an unchecked add-on is not added', async ({ page }) => {
     const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 50 }] };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [coffee, milk], foods: [], weights: [] });

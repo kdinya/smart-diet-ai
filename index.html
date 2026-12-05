@@ -8912,9 +8912,14 @@
       // A product with ingredients and add-ons keeps its saved numbers until an
       // ingredient is changed for this entry; then its portion is counted from
       // the changed ingredients, the same share of the dish as a recipe dish.
+      // A product saved without numbers (all zero) is counted from its
+      // ingredients right away, as the shared calculator does.
       function pickRecipeBase(p) {
-        let base = pickPortionBase(p);
-        if (!pickComponentsEdited(p)) return { grams: base };
+        let base = pickPortionBase(p),
+          hasSavedNumbers = ["kcal", "protein", "fat", "carbs"].some(
+            (k) => +p[k] > 0,
+          );
+        if (!pickComponentsEdited(p) && hasSavedNumbers) return { grams: base };
         let n = calcCompositeNutrients(getPickActiveComps(), base);
         return {
           grams: base,
