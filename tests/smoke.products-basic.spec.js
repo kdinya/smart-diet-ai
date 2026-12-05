@@ -480,7 +480,11 @@ test('adaptive calorie target stays below the saved profile goal', async ({ page
     await page.locator('#products-legend-btn').click();
     const modal = page.locator('#products-legend-modal');
     await expect(modal).toHaveClass(/open/);
-    await expect(modal.locator('.legend-item')).toHaveCount(15);
+    await expect(modal.locator('.legend-item')).toHaveCount(17);
+    await expect(modal).toContainText('Тарілка (Мій набір)');
+    await expect(modal).toContainText('Страва + додатки');
+    await expect(modal.locator('.product-type-plate')).toHaveCount(1);
+    await expect(modal.locator('.product-type-mixed')).toHaveCount(1);
     await expect(modal).toContainText('Перевірений продукт');
     await expect(modal).toContainText('Галочка біля додатка');
     await expect(modal).not.toContainText('лише адміністратор');
