@@ -8913,6 +8913,19 @@
             : c.enabled !== false,
         }));
       }
+      function pickEntryNutrients(targetG) {
+        let p = pickProductSource;
+        if (!p) return null;
+        if (pickIsCompositeDish())
+          return calcProductEntry(
+            { grams: p.grams, components: getPickActiveComps() },
+            { totalGrams: targetG, plate: false },
+          );
+        return calcProductEntry(
+          { ...p, grams: pickPortionBase(p), components: [], companions: [] },
+          { totalGrams: targetG },
+        );
+      }
       let pickProductSource = null,
         pickActiveComponents = [],
         pickComponentGrams = new Map(),
@@ -11685,14 +11698,7 @@
         let base = pickPortionBase(pickProductSource);
         let targetG = Math.round(base * n * 10) / 10;
         $("#pick-grams").value = targetG > 0 ? calcFmt("grams", targetG) : "";
-        if (pickIsCompositeDish()) {
-          let currentComps = getPickActiveComps();
-          let nutrients = calcCompositeNutrients(currentComps, targetG);
-          updatePickNutrientFields(nutrients);
-        } else if (pickProductSource) {
-          let nutrients = scaleNutrients(pickProductSource, base, targetG);
-          updatePickNutrientFields(nutrients);
-        }
+        if (pickProductSource) updatePickNutrientFields(pickEntryNutrients(targetG));
         if (pickIsPlate()) updatePickPlateCalc();
         pickHint();
       }
@@ -17793,14 +17799,8 @@
           pickN = Math.round((g / base) * 100) / 100;
           fillPortionSelect($("#pick-portions"), pickN);
         }
-        if (pickIsCompositeDish()) {
-          let currentComps = getPickActiveComps();
-          let nutrients = calcCompositeNutrients(currentComps, g);
-          updatePickNutrientFields(nutrients);
-        } else if (pickProductSource && g > 0) {
-          let nutrients = scaleNutrients(pickProductSource, base, g);
-          updatePickNutrientFields(nutrients);
-        }
+        if (pickIsCompositeDish() || (pickProductSource && g > 0))
+          updatePickNutrientFields(pickEntryNutrients(g));
         pickHint();
       });
       $("#pick-add").onclick = async () => {
@@ -17852,10 +17852,14 @@
           if (!activeComps.length) return toast(t("compositeNeedEnabledIngredient"));
           let base = pickPortionBase(p);
           let targetG = +$("#pick-grams").value || (base * n);
-          let scaledComps = scaleCompositeComponents(currentComps, targetG);
-          let nutrients = calcCompositeNutrients(currentComps, targetG);
-          let plateComps = pickPlateMode ? buildPlateComponents(currentComps) : null,
-            plateTot = plateComps ? calcPlateTotals(plateComps) : null;
+          let entry = calcProductEntry(
+            { grams: p.grams, components: currentComps },
+            { totalGrams: targetG, plate: pickPlateMode },
+          );
+          let scaledComps = entry.components;
+          let nutrients = entry;
+          let plateComps = pickPlateMode ? entry.components : null,
+            plateTot = plateComps ? entry : null;
           let main = await addFood(
             plateTot
               ? {
