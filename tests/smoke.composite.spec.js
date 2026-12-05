@@ -88,7 +88,7 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
   });
 
 
-  test.skip('selected composite ingredients persist, determine totals, and show all diary ingredients', async ({ page }) => {
+  test('selected composite ingredients persist, determine totals, and show all diary ingredients', async ({ page }) => {
     const SAUCE = '66666666-6666-4666-8666-666666666666';
     const dish = { id: '77777777-7777-4777-8777-777777777777', name: 'Beet salad', grams: 100, kcal: 130, protein: 4, fat: 6, carbs: 14, components: [
       { id: CHICKEN, name: 'Mayonnaise', grams: 40, kcal: 100, protein: 1, fat: 10, carbs: 2, enabled: true },
@@ -384,7 +384,7 @@ test.describe('Smoke: composite dish display and ingredient editing', () => {
     expect((await readStore(page)).foods[0].components.map((component) => component.name)).toEqual(['Oats', 'Milk']);
   });
 
-  test.skip('the product list shows only the dish totals and keeps actions behind the more button', async ({ page }) => {
+  test('the product list shows only the dish totals and keeps actions behind the more button', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [dish], foods: [], weights: [] });
     await openView(page, 'products');
     const item = page.locator(`#products-list .product-item[data-product-id="${dish.id}"]`);
@@ -409,7 +409,7 @@ test.describe('Smoke: composite dish display and ingredient editing', () => {
     await expect(circles.nth(2)).toHaveAttribute('cy', '19');
   });
 
-  test.skip('product action menu renders as an overlay and ingredient picking allows exclusion and adding extra ingredients', async ({ page }) => {
+  test('product action menu renders as an overlay and ingredient picking allows exclusion and adding extra ingredients', async ({ page }) => {
     const banana = { id: 'p-banana', name: 'Banana', grams: 100, kcal: 89, protein: 1.1, fat: 0.3, carbs: 22.8 };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [dish, banana], foods: [], weights: [] });
     await openView(page, 'products');
@@ -441,7 +441,7 @@ test.describe('Smoke: composite dish display and ingredient editing', () => {
     expect(await page.evaluate(() => state.products.find((p) => p.name === 'Oatmeal bowl').components.length)).toBe(2);
   });
 
-  test.skip('adding a dish lists its ingredients and edits apply only to that entry', async ({ page }) => {
+  test('adding a dish lists its ingredients and edits apply only to that entry', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [dish], foods: [], weights: [] });
     await page.setViewportSize({ width: 320, height: 600 });
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Oatmeal bowl')));
