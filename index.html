@@ -6309,6 +6309,7 @@
               "Dishes and products with add-ons are added to a meal by portions, with a switch to enter the total weight; changing an add-on or an ingredient keeps the portions.",
               "The add-to-meal window for a product with add-ons now labels the main part and shows the total of the whole entry with add-ons.",
               "Each product type in My products has its own icon, and the type hints explain each type with an example.",
+              "The scroll-to-top button now appears as soon as you scroll up and hides while you scroll down.",
             ],
             uk: [
               "Покращено надійність розрахунків і збереження даних страв, тарілок і продуктів із додатками.",
@@ -6316,6 +6317,7 @@
               "Страви й продукти з додатками додаються в прийом їжі порціями з перемикачем «Ввести загальну вагу»; зміна додатка чи інгредієнта не змінює порцій.",
               "У вікні додавання продукту з додатками тепер підписано основну частину й показано загальний підсумок запису разом із додатками.",
               "Кожен тип продукту в «Моїх продуктах» має свою іконку, а підказки до типів пояснюють їх на прикладах.",
+              "Кнопка «вгору» тепер з’являється, щойно починаєш гортати сторінку вгору, і ховається, коли гортаєш униз.",
             ],
           },
         },
@@ -19610,8 +19612,11 @@
         let curSide = botSide || state?.prefs?.botSide || "right";
         btn.classList.toggle("on-right", curSide === "left");
       };
-      const SCROLL_TOP_THRESHOLD = 200;
-      function syncScrollTopVisibility() {
+      const SCROLL_TOP_THRESHOLD = 200,
+        SCROLL_TOP_JITTER = 4;
+      let scrollTopLastY = 0,
+        scrollTopShown = false;
+      function syncScrollTopVisibility(e) {
         let btn = document.getElementById("scroll-to-top-btn");
         if (!btn) return;
         let y =
@@ -19619,7 +19624,17 @@
           document.documentElement.scrollTop ||
           document.body.scrollTop ||
           0;
-        let visible = y >= SCROLL_TOP_THRESHOLD;
+        if (y < SCROLL_TOP_THRESHOLD) {
+          scrollTopShown = false;
+          scrollTopLastY = y;
+        } else if (e && e.type === "scroll") {
+          let delta = y - scrollTopLastY;
+          if (Math.abs(delta) > SCROLL_TOP_JITTER) {
+            scrollTopShown = delta < 0;
+            scrollTopLastY = y;
+          }
+        } else scrollTopLastY = y;
+        let visible = scrollTopShown;
         btn.classList.toggle("is-visible", visible);
         btn.setAttribute("aria-hidden", visible ? "false" : "true");
         btn.tabIndex = visible ? 0 : -1;
