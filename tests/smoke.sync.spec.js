@@ -962,11 +962,6 @@ test.describe('Smoke: mixed product keeps both lists', () => {
     await signIn(page, 'alice@example.test');
     await expect.poll(() => lists(cloud(backend))).toEqual(expected);
 
-    await page.evaluate((id) => openCompositeModal(state.products.find((p) => p.id === id)), MIXED.id);
-    await page.click('#composite-save-btn');
-    await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
-    expect(lists(await mine(page))).toEqual(expected);
-
     await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), MIXED.id);
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);

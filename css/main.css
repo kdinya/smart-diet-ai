@@ -350,7 +350,6 @@ button {
 #food-fields.product-derived #product-calc-buttons {
   display: none;
 }
-#composite-modal .modal,
 #pick-modal .modal {
   width: min(520px, calc(100vw - 28px));
   max-width: 100%;
@@ -3473,9 +3472,6 @@ body.modal-open {
   font-size: 11px;
   gap: 4px;
 }
-#composite-modal {
-  z-index: 100;
-}
 #modal {
   z-index: 110;
 }
@@ -3486,9 +3482,6 @@ body.modal-open {
 #product-import-modal,
 #calc-search-modal {
   z-index: 120;
-}
-#product-type-modal {
-  z-index: 125;
 }
 #food-companion-badge:not(:empty) {
   display: inline-flex;
