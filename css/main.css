@@ -6835,3 +6835,9 @@ body.dialog-open .scroll-to-top-btn {
   font-weight: 700;
   color: var(--muted);
 }
+.product-is-composite.product-type-plate {
+  color: #0284c7;
+}
+.product-is-composite.product-type-mixed {
+  color: #7c3aed;
+}
