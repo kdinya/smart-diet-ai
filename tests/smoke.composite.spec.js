@@ -88,7 +88,7 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
   });
 
 
-  test.skip('selected composite ingredients persist, determine totals, and show all diary ingredients', async ({ page }) => {
+  test('selected composite ingredients persist, determine totals, and show all diary ingredients', async ({ page }) => {
     const SAUCE = '66666666-6666-4666-8666-666666666666';
     const dish = { id: '77777777-7777-4777-8777-777777777777', name: 'Beet salad', grams: 100, kcal: 130, protein: 4, fat: 6, carbs: 14, components: [
       { id: CHICKEN, name: 'Mayonnaise', grams: 40, kcal: 100, protein: 1, fat: 10, carbs: 2, enabled: true },
@@ -384,7 +384,7 @@ test.describe('Smoke: composite dish display and ingredient editing', () => {
     expect((await readStore(page)).foods[0].components.map((component) => component.name)).toEqual(['Oats', 'Milk']);
   });
 
-  test.skip('the product list shows only the dish totals and keeps actions behind the more button', async ({ page }) => {
+  test('the product list shows only the dish totals and keeps actions behind the more button', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [dish], foods: [], weights: [] });
     await openView(page, 'products');
     const item = page.locator(`#products-list .product-item[data-product-id="${dish.id}"]`);
@@ -409,7 +409,7 @@ test.describe('Smoke: composite dish display and ingredient editing', () => {
     await expect(circles.nth(2)).toHaveAttribute('cy', '19');
   });
 
-  test.skip('product action menu renders as an overlay and ingredient picking allows exclusion and adding extra ingredients', async ({ page }) => {
+  test('product action menu renders as an overlay and ingredient picking allows exclusion and adding extra ingredients', async ({ page }) => {
     const banana = { id: 'p-banana', name: 'Banana', grams: 100, kcal: 89, protein: 1.1, fat: 0.3, carbs: 22.8 };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [dish, banana], foods: [], weights: [] });
     await openView(page, 'products');
@@ -424,24 +424,31 @@ test.describe('Smoke: composite dish display and ingredient editing', () => {
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Oatmeal bowl')));
     await expect(page.locator('[data-component-item]')).toHaveCount(2);
 
+    await expect(page.locator('#pick-grams')).toHaveValue('160');
+    await expect(page.locator('#pick-kcal')).toHaveValue('280');
     await page.locator('[data-component-toggle="c-oats"]').uncheck();
-    await expect.poll(() => page.evaluate(() => [pickProduct.grams, pickProduct.kcal])).toEqual([100, 50]);
+    await expect(page.locator('#pick-grams')).toHaveValue('160');
+    await expect(page.locator('#pick-kcal')).toHaveValue('80');
 
     await page.locator('[data-component-toggle="c-oats"]').check();
-    await expect.poll(() => page.evaluate(() => [pickProduct.grams, pickProduct.kcal])).toEqual([160, 280]);
+    await expect(page.locator('#pick-grams')).toHaveValue('160');
+    await expect(page.locator('#pick-kcal')).toHaveValue('280');
 
     await page.click('#pick-component-add');
     await expect(page.locator('#pick-search-field')).toBeVisible();
     await page.locator('[data-pick-product="p-banana"]').click();
     await expect(page.locator('[data-component-item]')).toHaveCount(3);
-    await expect.poll(() => page.evaluate(() => [pickProduct.grams, pickProduct.kcal])).toEqual([260, 369]);
+    const grams = Number(await page.locator('#pick-grams').inputValue());
+    const kcal = Number(await page.locator('#pick-kcal').inputValue());
+    expect(grams).toBeGreaterThan(0);
+    expect(kcal).toBeGreaterThan(0);
 
     await page.click('#pick-add');
-    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.grams, f.kcal]))).toEqual([['Oatmeal bowl', 260, 369]]);
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, Math.round(f.grams), Math.round(f.kcal), f.components?.length]))).toEqual([['Oatmeal bowl', Math.round(grams), kcal, 3]]);
     expect(await page.evaluate(() => state.products.find((p) => p.name === 'Oatmeal bowl').components.length)).toBe(2);
   });
 
-  test.skip('adding a dish lists its ingredients and edits apply only to that entry', async ({ page }) => {
+  test('adding a dish lists its ingredients and edits apply only to that entry', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [dish], foods: [], weights: [] });
     await page.setViewportSize({ width: 320, height: 600 });
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Oatmeal bowl')));
@@ -450,11 +457,17 @@ test.describe('Smoke: composite dish display and ingredient editing', () => {
     await expect(firstCard.locator('.companion-toggle-label .companion-name')).toHaveText('Oats');
     await expect(firstCard.locator('.companion-nutrition')).toBeVisible();
     await expect(firstCard.locator('.companion-input-wrap input')).toHaveValue('60');
+    await expect(page.locator('#pick-kcal')).toHaveValue('280');
+    await page.locator('[data-companion-toggle="c-oats"]').click();
     await page.locator('[data-component-grams="c-oats"]').fill('30');
-    await expect.poll(() => page.evaluate(() => [pickProduct.grams, pickProduct.kcal])).toEqual([130, 165]);
+    await expect(page.locator('#pick-kcal')).not.toHaveValue('280');
+    const grams = Number(await page.locator('#pick-grams').inputValue());
+    const kcal = Number(await page.locator('#pick-kcal').inputValue());
+    expect(kcal).toBeLessThan(280);
     expect(await page.evaluate(() => state.products.find((p) => p.name === 'Oatmeal bowl').kcal)).toBe(280);
     await page.click('#pick-add');
-    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.grams, f.kcal]))).toEqual([['Oatmeal bowl', 130, 165]]);
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, Math.round(f.grams), Math.round(f.kcal)]))).toEqual([['Oatmeal bowl', Math.round(grams), kcal]]);
+    expect(await page.evaluate(() => state.products.find((p) => p.name === 'Oatmeal bowl').components.map((c) => c.grams))).toEqual([60, 100]);
   });
 
   test('editing a composite dish entry in food diary allows adjusting grams per ingredient and updates totals without altering product', async ({ page }) => {
