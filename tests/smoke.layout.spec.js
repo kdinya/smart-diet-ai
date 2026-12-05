@@ -699,17 +699,29 @@ test.describe('Smoke: meal add buttons, friends order and scroll-to-top', () => 
     expect(await page.locator('#incoming-requests-group #friend-requests').count()).toBe(1);
   });
 
-  test('scroll-to-top button appears only after scrolling 200px', async ({ page }) => {
+  test('scroll-to-top button shows while scrolling up and hides while scrolling down', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
     await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [] });
     await openView(page, 'settings');
     const btn = page.locator('#scroll-to-top-btn');
-    await page.evaluate(() => window.scrollTo(0, 0));
+    const scrollTo = async (y) => {
+      await page.evaluate((top) => window.scrollTo(0, top), y);
+      await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(y);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    };
+    await scrollTo(0);
     await expect(btn).not.toHaveClass(/is-visible/);
-    await page.evaluate(() => window.scrollTo(0, 150));
+    await scrollTo(150);
     await expect(btn).not.toHaveClass(/is-visible/);
-    await page.evaluate(() => window.scrollTo(0, 260));
+    await scrollTo(450);
+    await expect(btn).not.toHaveClass(/is-visible/);
+    await scrollTo(420);
     await expect(btn).toHaveClass(/is-visible/);
     await expect(btn).toBeVisible();
+    await scrollTo(600);
+    await expect(btn).not.toHaveClass(/is-visible/);
+    await scrollTo(560);
+    await expect(btn).toHaveClass(/is-visible/);
     await btn.click();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(200);
     await expect(btn).not.toHaveClass(/is-visible/);
