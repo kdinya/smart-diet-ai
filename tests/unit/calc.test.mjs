@@ -608,3 +608,55 @@ test('product kind groups keep the current dish, add-on and mixed rules', () => 
   assert.deepEqual(kinds.filter(calc.productKindHasCompanions), ['addons', 'mixed']);
   assert.deepEqual(kinds.filter(calc.productKindIsCompositeDish), ['dish', 'plate']);
 });
+
+test('calcProductEntry applies overrides only to the entry', () => {
+  const salad = {
+    grams: 200,
+    components: [
+      { id: 'a', name: 'A', grams: 100, kcal: 100, protein: 10, fat: 0, carbs: 0 },
+      { id: 'b', name: 'B', grams: 100, kcal: 300, protein: 0, fat: 30, carbs: 0 },
+    ],
+  };
+  const off = calc.calcProductEntry(salad, { totalGrams: 200, overrides: { b: { enabled: false } } });
+  assert.deepEqual([off.grams, off.kcal, off.protein, off.fat], [200, 200, 20, 0]);
+  assert.equal(salad.components[1].enabled, undefined);
+
+  const plate = calc.calcProductEntry(salad, { plate: true, overrides: { a: { grams: 50 } } });
+  assert.equal(plate.kind, 'dish');
+  assert.equal(plate.portions, 1);
+  assert.deepEqual([plate.grams, plate.kcal], [150, 350]);
+  assert.ok(plate.components.every((c) => c.plate === true));
+
+  const plateAsDish = calc.calcProductEntry(
+    { components: calc.withPlateFlag(salad.components, true) },
+    { plate: false, totalGrams: 100 },
+  );
+  assert.deepEqual([plateAsDish.grams, plateAsDish.kcal], [100, 200]);
+});
+
+test('calcProductEntry counts an entered weight of zero as zero', () => {
+  const salad = { grams: 200, components: [{ id: 'a', grams: 100, kcal: 100 }] };
+  const got = calc.calcProductEntry(salad, { totalGrams: 0 });
+  assert.deepEqual([got.grams, got.kcal], [0, 0]);
+  const apple = calc.calcProductEntry({ grams: 100, kcal: 52 }, { totalGrams: '' });
+  assert.deepEqual([apple.grams, apple.kcal, apple.portions], [100, 52, 1]);
+});
+
+test('calcProductEntry add-ons: overrides, missing products and entered total weight', () => {
+  const items = { butter: { name: 'Butter', grams: 100, kcal: 700, protein: 0, fat: 80, carbs: 0 } };
+  const bread = {
+    name: 'Bread', grams: 30, kcal: 75, protein: 2.5, fat: 1, carbs: 14,
+    companions: [{ id: 'butter', grams: 10, on: true }, { id: 'gone', grams: 5, on: true }],
+  };
+  const lookup = (id) => items[id] || null;
+  const one = calc.calcProductEntry(bread, { portions: 1, lookup });
+  assert.deepEqual([one.grams, one.kcal], [40, 145]);
+  assert.equal(one.components.length, 2);
+  const more = calc.calcProductEntry(bread, { portions: 2, lookup, overrides: { butter: { grams: 20 } } });
+  assert.deepEqual([more.grams, more.kcal], [80, 290]);
+  assert.equal(bread.companions[0].grams, 10);
+  const byWeight = calc.calcProductEntry(bread, { totalGrams: 70, lookup });
+  assert.equal(byWeight.portions, 2);
+  const noAddon = calc.calcProductEntry(bread, { portions: 1, lookup, overrides: { butter: { enabled: false } } });
+  assert.deepEqual([noAddon.grams, noAddon.kcal], [30, 75]);
+});

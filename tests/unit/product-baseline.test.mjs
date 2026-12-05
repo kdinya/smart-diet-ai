@@ -219,3 +219,77 @@ test('baseline: cloud product row keeps both add-ons and ingredients of a mixed 
     globalThis.sanitizeEntryComponents = prev.c;
   }
 });
+
+// --- One entry calculation reproduces the baseline numbers ---
+
+const lookup = (id) => products[id] || null;
+const near = (got, want, label) => {
+  assert.ok(Math.abs(got.grams - want.grams) <= 0.1, `${label} grams: ${got.grams} vs ${want.grams}`);
+  assert.ok(Math.abs(got.kcal - want.kcal) <= 1, `${label} kcal: ${got.kcal} vs ${want.kcal}`);
+  for (const k of ['protein', 'fat', 'carbs']) {
+    assert.ok(Math.abs(got[k] - want[k]) <= 0.1, `${label} ${k}: ${got[k]} vs ${want[k]}`);
+  }
+};
+
+test('calcProductEntry: simple product matches the baseline', () => {
+  near(calc.calcProductEntry(products['p-apple'], { totalGrams: 150 }),
+    { grams: 150, kcal: 78, protein: 0.5, fat: 0.3, carbs: 21 }, 'apple 150 g');
+  near(calc.calcProductEntry(products['p-apple'], { portions: 1 }),
+    { grams: 100, kcal: 52, protein: 0.3, fat: 0.2, carbs: 14 }, 'apple 1 portion');
+});
+
+test('calcProductEntry: composite dish matches the baseline for every portion count', () => {
+  const expected = {
+    0.5: { grams: 100, kcal: 48, protein: 0.9, fat: 3.6, carbs: 3.4 },
+    1: { grams: 200, kcal: 96, protein: 1.7, fat: 7.3, carbs: 6.8 },
+    1.5: { grams: 300, kcal: 145, protein: 2.6, fat: 10.9, carbs: 10.3 },
+    2: { grams: 400, kcal: 193, protein: 3.4, fat: 14.6, carbs: 13.7 },
+  };
+  for (const [n, want] of Object.entries(expected)) {
+    near(calc.calcProductEntry(products['p-salad'], { portions: +n }), want, `salad ${n}`);
+  }
+  const scaled = calc.calcProductEntry(products['p-salad'], { totalGrams: 300 }).components;
+  assert.deepEqual(
+    scaled.map((c) => [c.id, c.grams, c.kcal]),
+    [['i-cucumber', 157.9, 23.7], ['i-tomato', 131.6, 26.3], ['i-oil', 10.5, 94.5], ['i-cheese', 0, 0]],
+  );
+});
+
+test('calcProductEntry: add-on product matches the baseline and its stored entry', () => {
+  const expected = {
+    0.5: { grams: 25, kcal: 112.3, protein: 1.3, fat: 8.75, carbs: 7.08 },
+    1: { grams: 40, kcal: 149.8, protein: 2.55, fat: 9.25, carbs: 14.08 },
+    1.5: { grams: 55, kcal: 187.3, protein: 3.8, fat: 9.75, carbs: 21.08 },
+    2: { grams: 70, kcal: 224.8, protein: 5.05, fat: 10.25, carbs: 28.08 },
+  };
+  for (const [n, want] of Object.entries(expected)) {
+    near(calc.calcProductEntry(products['p-bread'], { portions: +n, lookup }), want, `bread ${n}`);
+  }
+  const saved = calc.calcProductEntry(products['p-bread'], { portions: 2, lookup }).components;
+  const stored = entries['e-bread-current'].components;
+  assert.deepEqual(saved.slice(0, 2).map(({ name, ...rest }) => rest), stored.map(({ name, ...rest }) => rest));
+  assert.equal(saved[2].enabled, false);
+  assert.equal(calc.calcProductEntry(products['p-bread'], { totalGrams: 100, lookup }).portions, 3);
+});
+
+test('calcProductEntry: plate matches the baseline and ignores portions', () => {
+  for (const n of [0.5, 1, 2]) {
+    const got = calc.calcProductEntry(products['p-plate'], { portions: n });
+    assert.equal(got.portions, 1);
+    near(got, { grams: 270, kcal: 363, protein: 43.2, fat: 5.8, carbs: 31.5 }, `plate ${n}`);
+  }
+});
+
+test('calcProductEntry: mixed product adds the recipe part and the fixed add-on', () => {
+  near(calc.calcProductEntry(products['p-mixed'], { portions: 1.5, lookup }),
+    { grams: 385, kcal: 464, protein: 18.8, fat: 12.8, carbs: 67.3 }, 'mixed 1.5');
+});
+
+test('calcProductEntry does not change the products it reads', () => {
+  const before = clone(fixtures);
+  for (const p of fixtures.products) {
+    calc.calcProductEntry(p, { portions: 2, lookup });
+    calc.calcProductEntry(p, { totalGrams: 123, lookup });
+  }
+  assert.deepEqual(fixtures, before);
+});

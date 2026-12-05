@@ -433,6 +433,153 @@ function productKindIsCompositeDish(kind) {
   return kind === 'dish' || kind === 'plate';
 }
 
+// --- One entry calculation for every product kind ---
+// Growing parts (the main product of an add-on product, recipe ingredients) follow the
+// portions; fixed parts (add-ons, plate ingredients) count exactly their own grams.
+// Every number comes from the existing functions above, nothing is counted twice.
+// options: portions, totalGrams (eaten weight of the whole entry), plate (override the
+// plate flag of a dish), overrides ({ [id]: { grams, enabled } } for ingredients and
+// add-ons), lookup(id) (the saved product an add-on refers to).
+function productEntryComponents(components, overrides) {
+  let ov = overrides || {};
+  return (components || []).filter(c => c && typeof c === 'object').map(c => {
+    let o = ov[c.id] || {};
+    return {
+      ...c,
+      baseGrams: +c.baseGrams > 0 ? +c.baseGrams : (+c.grams > 0 ? +c.grams : 0),
+      baseKcal: c.baseKcal != null && Number.isFinite(+c.baseKcal) ? +c.baseKcal : (+c.kcal || 0),
+      baseProtein: c.baseProtein != null && Number.isFinite(+c.baseProtein) ? +c.baseProtein : (+c.protein || 0),
+      baseFat: c.baseFat != null && Number.isFinite(+c.baseFat) ? +c.baseFat : (+c.fat || 0),
+      baseCarbs: c.baseCarbs != null && Number.isFinite(+c.baseCarbs) ? +c.baseCarbs : (+c.carbs || 0),
+      grams: o.grams != null ? o.grams : c.grams,
+      enabled: o.enabled != null ? o.enabled !== false : c.enabled !== false
+    };
+  });
+}
+
+function productEntryAddonItems(companions, overrides, lookup) {
+  let ov = overrides || {},
+      find = typeof lookup === 'function' ? lookup : () => null;
+  return (companions || []).filter(c => c && typeof c === 'object').map(c => {
+    let item = c.item || find(c.id);
+    if (!item) return null;
+    let o = ov[c.id] || {},
+        ref = +item.grams > 0 ? +item.grams : 100,
+        g = o.grams != null ? +o.grams || 0 : (+c.grams > 0 ? +c.grams : ref),
+        on = o.enabled != null ? o.enabled !== false : (c.on !== false && c.enabled !== false);
+    return {
+      id: c.id,
+      name: item.name || c.name,
+      grams: g,
+      refGrams: ref,
+      kcal: +item.kcal || 0,
+      protein: +item.protein || 0,
+      fat: +item.fat || 0,
+      carbs: +item.carbs || 0,
+      enabled: on
+    };
+  }).filter(Boolean);
+}
+
+function roundEntryTotals(t) {
+  return {
+    grams: roundToTenth(+t.grams || 0),
+    kcal: Math.round(+t.kcal || 0),
+    protein: roundToTenth(+t.protein || 0),
+    fat: roundToTenth(+t.fat || 0),
+    carbs: roundToTenth(+t.carbs || 0)
+  };
+}
+
+function entryHasTotalGrams(opts) {
+  return opts.totalGrams != null && opts.totalGrams !== '';
+}
+
+function entryGrams(opts, perPortion, portions) {
+  return entryHasTotalGrams(opts) ? Math.max(0, +opts.totalGrams || 0) : roundToTenth(perPortion * portions);
+}
+
+function entryPortions(opts, perPortion, fixedGrams) {
+  let total = entryHasTotalGrams(opts) ? +opts.totalGrams : 0;
+  if (total > 0 && perPortion > 0) {
+    return fixedGrams > 0
+      ? calcPortionsFromTotalGrams(total, fixedGrams, perPortion)
+      : Math.round((total / perPortion) * 100) / 100;
+  }
+  return +opts.portions > 0 ? +opts.portions : 1;
+}
+
+function calcProductEntry(product, options) {
+  let p = product || {},
+      opts = options || {},
+      kind = productKind(p),
+      comps = productEntryComponents(p.components, opts.overrides),
+      plate = typeof opts.plate === 'boolean' ? opts.plate : isPlateComponents(comps);
+  if (kind === 'simple') {
+    let base = +p.grams > 0 ? +p.grams : 100,
+        portions = entryPortions(opts, base, 0),
+        grams = entryGrams(opts, base, portions);
+    return { kind, portions, ...scaleNutrients(p, base, grams), components: [] };
+  }
+  if (kind === 'addons') {
+    let base = +p.grams > 0 ? +p.grams : 100,
+        addons = productEntryAddonItems(p.companions, opts.overrides, opts.lookup),
+        fixed = addons.filter(c => c.enabled).reduce((s, c) => s + c.grams, 0),
+        items = [{ id: '__base__', name: p.name, isBase: true, grams: base, refGrams: base,
+          kcal: +p.kcal || 0, protein: +p.protein || 0, fat: +p.fat || 0, carbs: +p.carbs || 0, enabled: true }, ...addons],
+        portions = entryPortions(opts, base, fixed);
+    return {
+      kind,
+      portions,
+      ...roundEntryTotals(calcEntryComponentTotals(items, portions)),
+      components: buildEntryComponentsForSave(items, portions)
+    };
+  }
+  if ((kind === 'dish' || kind === 'plate') && plate) {
+    let built = buildPlateComponents(comps);
+    return { kind, portions: 1, ...calcPlateTotals(built), components: built };
+  }
+  let per = compositeDishBaseGrams({ grams: p.grams, components: comps });
+  if (kind === 'dish' || kind === 'plate') {
+    let portions = entryPortions(opts, per, 0),
+        grams = entryGrams(opts, per, portions);
+    return {
+      kind,
+      portions,
+      ...calcCompositeNutrients(comps, grams),
+      components: scaleCompositeComponents(comps, grams)
+    };
+  }
+  // mixed: recipe part grows with the portions, add-ons stay fixed
+  let addons = productEntryAddonItems(p.companions, opts.overrides, opts.lookup),
+      fixedItems = addons.filter(c => c.enabled),
+      fixed = fixedItems.reduce((s, c) => s + c.grams, 0),
+      portions = entryPortions(opts, per, fixed),
+      recipeGrams = roundToTenth(per * portions),
+      recipe = calcCompositeNutrients(comps, recipeGrams),
+      extra = calcEntryComponentTotals(fixedItems, 1),
+      total = roundEntryTotals({
+        grams: recipe.grams + extra.grams,
+        kcal: recipe.kcal + extra.kcal,
+        protein: recipe.protein + extra.protein,
+        fat: recipe.fat + extra.fat,
+        carbs: recipe.carbs + extra.carbs
+      });
+  return {
+    kind,
+    portions,
+    ...total,
+    components: [
+      ...scaleCompositeComponents(comps, recipeGrams),
+      ...buildEntryComponentsForSave(addons, 1).map(c => {
+        let copy = { ...c };
+        delete copy.portion;
+        return copy;
+      })
+    ]
+  };
+}
+
 function scaleNutrients(nutrients, baseGrams, targetGrams) {
   let base = +baseGrams > 0 ? +baseGrams : 100,
       target = +targetGrams >= 0 ? +targetGrams : base,
@@ -499,6 +646,7 @@ if (typeof window !== 'undefined') {
   window.productKindHasComponents = productKindHasComponents;
   window.productKindHasCompanions = productKindHasCompanions;
   window.productKindIsCompositeDish = productKindIsCompositeDish;
+  window.calcProductEntry = calcProductEntry;
   window.scaleNutrients = scaleNutrients;
   window.scaleComponentGrams = scaleComponentGrams;
   window.planFloor = planFloor;
@@ -533,6 +681,7 @@ if (typeof module !== 'undefined' && module.exports) {
     productKindHasComponents,
     productKindHasCompanions,
     productKindIsCompositeDish,
+    calcProductEntry,
     scaleNutrients,
     scaleComponentGrams,
     planFloor,
