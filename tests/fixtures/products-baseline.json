@@ -1,0 +1,137 @@
+{
+  "products": [
+    {
+      "id": "p-apple",
+      "kind": "simple",
+      "name": "Apple",
+      "grams": 100,
+      "kcal": 52,
+      "protein": 0.3,
+      "fat": 0.2,
+      "carbs": 14,
+      "companions": [],
+      "components": []
+    },
+    {
+      "id": "p-butter",
+      "kind": "simple",
+      "name": "Butter",
+      "grams": 100,
+      "kcal": 748,
+      "protein": 0.5,
+      "fat": 82.5,
+      "carbs": 0.8,
+      "companions": [],
+      "components": []
+    },
+    {
+      "id": "p-honey",
+      "kind": "simple",
+      "name": "Honey",
+      "grams": 100,
+      "kcal": 304,
+      "protein": 0.3,
+      "fat": 0,
+      "carbs": 82.4,
+      "companions": [],
+      "components": []
+    },
+    {
+      "id": "p-bread",
+      "kind": "addons",
+      "name": "Bread with add-ons",
+      "grams": 30,
+      "kcal": 75,
+      "protein": 2.5,
+      "fat": 1,
+      "carbs": 14,
+      "companions": [
+        { "id": "p-butter", "grams": 10, "on": true },
+        { "id": "p-honey", "grams": 15, "on": false }
+      ],
+      "components": []
+    },
+    {
+      "id": "p-salad",
+      "kind": "dish",
+      "name": "Salad",
+      "grams": 200,
+      "kcal": 0,
+      "protein": 0,
+      "fat": 0,
+      "carbs": 0,
+      "companions": [],
+      "components": [
+        { "id": "i-cucumber", "name": "Cucumber", "grams": 300, "kcal": 45, "protein": 2.4, "fat": 0.3, "carbs": 9, "enabled": true },
+        { "id": "i-tomato", "name": "Tomato", "grams": 250, "kcal": 50, "protein": 2.5, "fat": 0.5, "carbs": 10.5, "enabled": true },
+        { "id": "i-oil", "name": "Oil", "grams": 20, "kcal": 180, "protein": 0, "fat": 20, "carbs": 0, "enabled": true },
+        { "id": "i-cheese", "name": "Cheese", "grams": 50, "kcal": 175, "protein": 12, "fat": 13, "carbs": 1, "enabled": false }
+      ]
+    },
+    {
+      "id": "p-plate",
+      "kind": "plate",
+      "name": "Lunch plate",
+      "grams": 0,
+      "kcal": 0,
+      "protein": 0,
+      "fat": 0,
+      "carbs": 0,
+      "companions": [],
+      "components": [
+        { "id": "i-buckwheat", "name": "Buckwheat", "grams": 150, "kcal": 165, "protein": 6, "fat": 1.5, "carbs": 31.5, "baseGrams": 150, "baseKcal": 165, "baseProtein": 6, "baseFat": 1.5, "baseCarbs": 31.5, "enabled": true, "plate": true },
+        { "id": "i-chicken", "name": "Chicken", "grams": 120, "kcal": 198, "protein": 37.2, "fat": 4.3, "carbs": 0, "baseGrams": 120, "baseKcal": 198, "baseProtein": 37.2, "baseFat": 4.3, "baseCarbs": 0, "enabled": true, "plate": true },
+        { "id": "i-sauce", "name": "Sauce", "grams": 30, "kcal": 60, "protein": 0.5, "fat": 5, "carbs": 3, "baseGrams": 30, "baseKcal": 60, "baseProtein": 0.5, "baseFat": 5, "baseCarbs": 3, "enabled": false, "plate": true }
+      ]
+    },
+    {
+      "id": "p-mixed",
+      "kind": "mixed",
+      "name": "Porridge with honey",
+      "grams": 250,
+      "kcal": 0,
+      "protein": 0,
+      "fat": 0,
+      "carbs": 0,
+      "companions": [
+        { "id": "p-honey", "grams": 10, "on": true }
+      ],
+      "components": [
+        { "id": "i-oats", "name": "Oats", "grams": 50, "kcal": 185, "protein": 6.5, "fat": 3.5, "carbs": 30, "enabled": true },
+        { "id": "i-milk", "name": "Milk", "grams": 200, "kcal": 104, "protein": 6, "fat": 5, "carbs": 9.4, "enabled": true }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "id": "e-bread-current",
+      "note": "Bread with add-ons saved by the current version: 2 portions, butter absolute",
+      "grams": 70,
+      "kcal": 224.8,
+      "components": [
+        { "id": "__base__", "name": "Bread with add-ons", "grams": 60, "kcal": 150, "protein": 5, "fat": 2, "carbs": 28, "enabled": true, "portion": 2, "baseGrams": 30, "isBase": true },
+        { "id": "p-butter", "name": "Butter", "grams": 10, "kcal": 74.8, "protein": 0.1, "fat": 8.3, "carbs": 0.1, "enabled": true, "baseGrams": 10 }
+      ]
+    },
+    {
+      "id": "e-bread-legacy",
+      "note": "Entry saved before add-ons became absolute: add-on grams already multiplied by 2 portions",
+      "grams": 80,
+      "kcal": 299.6,
+      "components": [
+        { "id": "__base__", "name": "Bread with add-ons", "grams": 60, "kcal": 150, "protein": 5, "fat": 2, "carbs": 28, "enabled": true, "portion": 2, "baseGrams": 30, "isBase": true },
+        { "id": "p-butter", "name": "Butter", "grams": 20, "kcal": 149.6, "protein": 0.1, "fat": 16.5, "carbs": 0.2, "enabled": true, "portion": 2, "baseGrams": 10 }
+      ]
+    },
+    {
+      "id": "e-plate",
+      "note": "Plate entry: every ingredient exactly as entered",
+      "grams": 270,
+      "kcal": 363,
+      "components": [
+        { "id": "i-buckwheat", "name": "Buckwheat", "grams": 150, "kcal": 165, "protein": 6, "fat": 1.5, "carbs": 31.5, "enabled": true, "baseGrams": 150, "plate": true },
+        { "id": "i-chicken", "name": "Chicken", "grams": 120, "kcal": 198, "protein": 37.2, "fat": 4.3, "carbs": 0, "enabled": true, "baseGrams": 120, "plate": true }
+      ]
+    }
+  ]
+}
