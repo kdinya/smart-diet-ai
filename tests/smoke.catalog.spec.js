@@ -79,7 +79,7 @@ test.describe('Smoke: shared product catalog', () => {
     await expect(card.locator('[data-copy-catalog-product]')).toHaveCount(0);
   });
 
-  test.skip('catalog cards share product collapse behavior and mobile controls align cleanly', async ({ page }) => {
+  test('catalog cards share product collapse behavior and mobile controls align cleanly', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     const backend = createBackend();
     backend.tables.catalog_products.push({
