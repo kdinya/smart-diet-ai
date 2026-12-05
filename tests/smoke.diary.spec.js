@@ -632,7 +632,6 @@ test.describe('Smoke: meals, balance layout and weight picker', () => {
     await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [] });
     await openView(page, 'products');
     await page.click('#product-new');
-    await page.click('#product-type-simple');
     await page.fill('#food-name', 'Buckwheat');
     await page.fill('#food-kcal', '110');
     await page.click('#food-save');
@@ -652,7 +651,6 @@ test.describe('Smoke: meals, balance layout and weight picker', () => {
     await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [], products: [original] });
     await openView(page, 'products');
     await page.click('#product-new');
-    await page.click('#product-type-simple');
     await page.fill('#food-name', 'Buckwheat');
     await page.fill('#food-grams', '100');
     await page.fill('#food-kcal', '130');
@@ -714,7 +712,6 @@ test.describe('Smoke: meals, balance layout and weight picker', () => {
     await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [] });
     await openView(page, 'products');
     await page.click('#product-new');
-    await page.click('#product-type-simple');
     await page.fill('#food-name', 'Storage test');
     await page.fill('#food-grams', '100');
     await page.evaluate(() => {

@@ -26,7 +26,6 @@ const { test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url
     await openView(page, 'products');
 
     await page.click('#product-new');
-    await page.click('#product-type-simple');
     await expect(page.locator('#product-verified-label')).toBeVisible();
     await page.locator('#product-verified').check();
     await page.fill('#food-name', 'Verified oats');
@@ -45,18 +44,23 @@ const { test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PREFS, CORS, base64url
     await expect.poll(() => page.evaluate(() => state.products.find((item) => item.name === 'Verified oats')?.verified)).toBe(false);
   });
 
-  test('simple product choice opens traditional product editor without composite fields', async ({ page }) => {
+  test('creating a product opens the single product editor with a collapsed composition', async ({ page }) => {
     const pita = { id: 'p-pita', name: 'Pita', grams: 100, kcal: 250, protein: 8, fat: 1, carbs: 50 };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [pita], foods: [], weights: [] });
     await openView(page, 'products');
 
     await page.click('#product-new');
-    await expect(page.locator('#product-type-modal')).toHaveClass(/open/);
-
-    await page.click('#product-type-simple');
+    await expect(page.locator('#product-type-modal')).not.toHaveClass(/open/);
     await expect(page.locator('#modal')).toHaveClass(/open/);
     await expect(page.locator('#product-calc-field')).toBeVisible();
+    await expect(page.locator('#product-calc-buttons')).toBeVisible();
     await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#product-composition')).toBeVisible();
+    await expect(page.locator('#product-composition-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#product-composition-body')).toBeHidden();
+    await page.click('#product-composition-toggle');
+    await expect(page.locator('[data-composition-method]')).toHaveCount(3);
+    await expect(page.locator('[data-composition-method="dish"]')).toHaveAttribute('aria-checked', 'true');
     await page.click('#modal-close');
   });
 
@@ -286,7 +290,6 @@ test('adaptive calorie target stays below the saved profile goal', async ({ page
     await openView(page, 'products');
 
     await page.locator('#product-new').click();
-    await page.locator('#product-type-simple').click();
     await page.fill('#food-name', 'сир кисломолочний');
     await page.fill('#food-grams', '150');
     await page.fill('#food-kcal', '165');
@@ -297,14 +300,15 @@ test('adaptive calorie target stays below the saved profile goal', async ({ page
 
     confirmations.length = 0;
     await page.locator('#product-new').click();
-    await page.locator('#product-type-composite').click();
-    await page.fill('#composite-name', 'Сир кисломолочний');
+    await page.locator('#product-composition-toggle').click();
+    await page.fill('#food-name', 'Сир кисломолочний');
     await page.locator('#composite-add-ingredient').click();
     await page.fill('#food-name', 'Сметана');
     await page.fill('#food-grams', '50');
     await page.fill('#food-kcal', '80');
     await page.click('#food-save');
-    await page.click('#composite-save-btn');
+    await expect(page.locator('#food-name')).toHaveValue('Сир кисломолочний');
+    await page.click('#food-save');
 
     await expect(page.locator('#products-list')).toContainText('Сир кисломолочний (копія)');
   });
@@ -471,3 +475,142 @@ test('adaptive calorie target stays below the saved profile goal', async ({ page
     await modal.locator('#products-legend-close').click();
     await expect(modal).not.toHaveClass(/open/);
   });
+
+test.describe('Smoke: single product editor', () => {
+  const butter = { id: 'u-butter', name: 'Butter', grams: 100, kcal: 748, protein: 0.5, fat: 82.5, carbs: 0.8 };
+  const honey = { id: 'u-honey', name: 'Honey', grams: 100, kcal: 304, protein: 0.3, fat: 0, carbs: 82.4 };
+  const milk = { id: 'u-milk', name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 3.6, carbs: 4.8 };
+  const apple = { id: 'u-apple', name: 'Apple', grams: 100, kcal: 52, protein: 0.3, fat: 0.2, carbs: 14, verified: true, note: 'Green' };
+  const bread = { id: 'u-bread', name: 'Bread with add-ons', grams: 30, kcal: 75, protein: 2.5, fat: 1, carbs: 14, companions: [{ id: 'u-butter', grams: 10, on: true }, { id: 'u-honey', grams: 15, on: false }] };
+  const salad = { id: 'u-salad', name: 'Salad', grams: 570, kcal: 275, protein: 4.9, fat: 20.8, carbs: 19.5, components: [
+    { id: 'i-cucumber', name: 'Cucumber', grams: 300, kcal: 45, protein: 2.4, fat: 0.3, carbs: 9, enabled: true },
+    { id: 'i-tomato', name: 'Tomato', grams: 250, kcal: 50, protein: 2.5, fat: 0.5, carbs: 10.5, enabled: true },
+    { id: 'i-oil', name: 'Oil', grams: 20, kcal: 180, protein: 0, fat: 20, carbs: 0, enabled: true },
+    { id: 'i-cheese', name: 'Cheese', grams: 50, kcal: 175, protein: 12, fat: 13, carbs: 1, enabled: false },
+  ] };
+  const plate = { id: 'u-plate', name: 'Lunch plate', grams: 300, kcal: 510, protein: 31, fat: 16, carbs: 56, components: [
+    { id: 'i-rice', name: 'Rice', grams: 200, kcal: 260, protein: 5, fat: 1, carbs: 56, enabled: true, plate: true },
+    { id: 'i-beef', name: 'Beef', grams: 100, kcal: 250, protein: 26, fat: 15, carbs: 0, enabled: true, plate: true },
+  ] };
+  const mixed = { id: 'u-mixed', name: 'Bowl with sauce', grams: 200, kcal: 410, protein: 32, fat: 5, carbs: 50, components: [
+    { id: 'i-pita', name: 'Pita', grams: 100, kcal: 250, protein: 8, fat: 1, carbs: 50, enabled: true },
+    { id: 'i-chicken', name: 'Chicken', grams: 100, kcal: 160, protein: 24, fat: 4, carbs: 0, enabled: true },
+  ], companions: [{ id: 'u-milk', grams: 50, on: true }] };
+  const all = [apple, bread, salad, plate, mixed, butter, honey, milk];
+  const snapshot = (page, id) => page.evaluate((pid) => {
+    const p = state.products.find((x) => x.id === pid);
+    const keep = ['name', 'grams', 'kcal', 'protein', 'fat', 'carbs', 'verified', 'note', 'components', 'companions'];
+    // A missing "verified" flag reads as false everywhere, as it did before.
+    return ({ ...Object.fromEntries(keep.filter((k) => p[k] !== undefined).map((k) => [k, p[k]])), verified: p.verified === true });
+  }, id);
+
+  test('every existing product opens and saves unchanged in the single editor', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: all, foods: [], weights: [] });
+    for (const product of [apple, bread, salad, plate, mixed]) {
+      const before = await snapshot(page, product.id);
+      await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), product.id);
+      await expect(page.locator('#modal')).toHaveClass(/open/);
+      await expect(page.locator('#composite-modal')).not.toHaveClass(/open/);
+      await page.click('#food-save');
+      await expect(page.locator('#modal')).not.toHaveClass(/open/);
+      expect(await snapshot(page, product.id), product.name).toEqual(before);
+    }
+  });
+
+  test('each product opens with its own method and visible ingredient roles', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: all, foods: [], weights: [] });
+    const open = (id) => page.evaluate((pid) => openProductModal(state.products.find((p) => p.id === pid)), id);
+    const method = (m) => page.locator(`[data-composition-method="${m}"]`);
+
+    await open(apple.id);
+    await expect(page.locator('#product-composition-body')).toBeHidden();
+    await expect(page.locator('#food-kcal')).toBeVisible();
+    await page.click('#modal-close');
+
+    await open(bread.id);
+    await expect(page.locator('#product-composition-body')).toBeVisible();
+    await expect(method('addons')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#product-companions-list .composition-role')).toHaveText(['Fixed', 'Fixed']);
+    await expect(page.locator('#food-kcal')).toBeVisible();
+    await page.click('#modal-close');
+
+    await open(salad.id);
+    await expect(method('dish')).toHaveAttribute('aria-checked', 'true');
+    const roles = page.locator('#composite-ingredients-list .composition-role');
+    await expect(roles).toHaveCount(4);
+    await expect(page.locator('#composite-ingredients-note')).toContainText('whole dish (bowl)');
+    await page.locator('#composite-ingredients-list [data-ingredient-id="i-oil"] [data-companion-toggle]').click();
+    await page.fill('#composite-ingredients-list [data-ingredient-grams="i-oil"]', '30');
+    await page.locator('#composite-ingredients-list [data-ingredient-id="i-cheese"] [data-composite-ingredient-enabled]').check();
+    await expect(roles).toHaveText(['Grows with portion', 'Grows with portion', 'Grows with portion', 'Grows with portion']);
+    await expect(page.locator('#composite-ingredients-note')).toBeVisible();
+    await page.click('#modal-close');
+
+    await open(plate.id);
+    await expect(method('plate')).toHaveAttribute('aria-checked', 'true');
+    await expect(roles).toHaveText(['Fixed', 'Fixed']);
+    await expect(page.locator('#composite-ingredients-note')).toContainText('exactly in the grams you entered');
+    await page.click('#modal-close');
+  });
+
+  test('switching the method asks first and never deletes either list', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: all, foods: [], weights: [] });
+    await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), salad.id);
+
+    await page.click('[data-composition-method="addons"]');
+    await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
+    await expect(page.locator('#confirm-modal')).toContainText('switching deletes neither list');
+    await page.click('#confirm-cancel');
+    await expect(page.locator('[data-composition-method="dish"]')).toHaveAttribute('aria-checked', 'true');
+
+    await page.click('[data-composition-method="addons"]');
+    await page.click('#confirm-ok');
+    await expect(page.locator('[data-composition-method="addons"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#composite-ingredients-list')).toBeHidden();
+    await page.click('#product-companion-add');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Milk' }).click();
+    await expect(page.locator('#product-companions-list')).toContainText('Milk');
+
+    await page.click('[data-composition-method="dish"]');
+    await page.click('#confirm-ok');
+    await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(4);
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    expect(await page.evaluate((id) => {
+      const p = state.products.find((x) => x.id === id);
+      return { components: p.components.map((c) => [c.id, c.enabled !== false]), companions: p.companions, kcal: p.kcal };
+    }, salad.id)).toEqual({
+      components: [['i-cucumber', true], ['i-tomato', true], ['i-oil', true], ['i-cheese', false]],
+      companions: [{ id: 'u-milk', grams: 100, on: true }],
+      kcal: 275,
+    });
+
+    await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), bread.id);
+    await page.click('[data-composition-method="plate"]');
+    await page.click('#confirm-ok');
+    await expect(page.locator('[data-composition-method="plate"]')).toHaveAttribute('aria-checked', 'true');
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    expect(await page.evaluate((id) => state.products.find((x) => x.id === id).companions, bread.id)).toEqual(bread.companions);
+  });
+
+  test('the single editor with an open composition fits a 360px screen in Ukrainian', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: all, foods: [], weights: [] });
+    for (const id of [mixed.id, bread.id]) {
+      await page.evaluate((pid) => openProductModal(state.products.find((p) => p.id === pid)), id);
+      await expect(page.locator('#product-composition-body')).toBeVisible();
+      await expect(page.locator('[data-composition-method="dish"]')).toContainText('Страва за рецептом');
+      const fit = await page.evaluate(() => {
+        const modalEl = document.querySelector('#modal .modal');
+        const modal = modalEl.getBoundingClientRect();
+        const outside = [...modalEl.querySelectorAll('[data-composition-method], .composition-role, .companion-toggle, .component-card, .companion-row')]
+          .filter((el) => el.offsetParent)
+          .filter((el) => { const r = el.getBoundingClientRect(); return r.left < modal.left - 0.5 || r.right > modal.right + 0.5; }).length;
+        return { outside, pageOverflow: document.documentElement.scrollWidth > window.innerWidth, modalContentOverflow: modalEl.scrollWidth > modalEl.clientWidth };
+      });
+      expect(fit).toEqual({ outside: 0, pageOverflow: false, modalContentOverflow: false });
+      await page.click('#modal-close');
+    }
+  });
+});
