@@ -7881,7 +7881,7 @@
         return [];
       }
       function compositeProductBadge(p) {
-        return productComponents(p).length
+        return productKindHasComponents(productKindOf(p))
           ? `<svg class="product-is-composite" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="${t("compositeProductBadge")}" title="${t("compositeProductBadge")}"><path d="M2 14h20c0 3.4-4.5 5.8-10 5.8S2 17.4 2 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.6" cy="11" r="2.3" fill="currentColor"/><circle cx="12.3" cy="9.6" r="2.8" fill="currentColor"/><path d="M15.3 12c.1-3.3 2.1-5.5 5.4-6.1-.1 3.3-2.1 5.6-5.4 6.1z" fill="currentColor"/></svg>`
           : "";
       }
@@ -8229,6 +8229,14 @@
         return sanitizeCompanionList(p && p.companions).filter(
           (c) => c.id !== p.id && companionProduct(c.id),
         );
+      }
+      function productKindOf(p) {
+        return p
+          ? productKind({
+              components: productComponents(p),
+              companions: productCompanions(p),
+            })
+          : "simple";
       }
       let openCompanions = new Set(),
         companionToggles = new Map();
@@ -8796,6 +8804,9 @@
           $("#composite-name").value = name;
         }
         let targetName = name;
+        let previousProduct = editingCompositeId
+          ? state.products.find((x) => x.id === editingCompositeId)
+          : null;
         let item = {
           id: editingCompositeId || crypto.randomUUID(),
           name: targetName,
@@ -8817,6 +8828,10 @@
             enabled: c.enabled !== false,
             ...(plate ? { plate: true } : {}),
           })),
+          ...(Array.isArray(previousProduct?.companions) &&
+          previousProduct.companions.length
+            ? { companions: previousProduct.companions }
+            : {}),
         };
         await putProduct(item);
         closeCompositeModal();
@@ -8906,8 +8921,7 @@
       function pickIsCompositeDish() {
         return Boolean(
           pickProductSource &&
-            productComponents(pickProductSource).length &&
-            !productCompanions(pickProductSource).length,
+            productKindIsCompositeDish(productKindOf(pickProductSource)),
         );
       }
       function pickIsPlate() {
@@ -9068,12 +9082,7 @@
           pickHint();
           return;
         }
-        let isCompDish = Boolean(
-          pickProductSource &&
-            productComponents(pickProductSource).length &&
-            !productCompanions(pickProductSource).length,
-        );
-        if (isCompDish) {
+        if (pickIsCompositeDish()) {
           let base = pickPortionBase(pickProductSource);
           let targetG = +$("#pick-grams").value || (base * pickN) || base;
           let currentComps = getPickActiveComps();
@@ -9098,12 +9107,7 @@
           pickHint();
           return;
         }
-        let isCompDish = Boolean(
-          pickProductSource &&
-            productComponents(pickProductSource).length &&
-            !productCompanions(pickProductSource).length,
-        );
-        if (isCompDish) {
+        if (pickIsCompositeDish()) {
           let base = pickPortionBase(pickProductSource);
           let targetG = +$("#pick-grams").value || (base * pickN) || base;
           let currentComps = getPickActiveComps();
@@ -9659,7 +9663,7 @@
         );
       }
       function companionProductBadge(p) {
-        return productCompanions(p).length
+        return productKindHasCompanions(productKindOf(p))
           ? `<svg class="product-has-companions" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="${t("hasCompanionsBadge")}" title="${t("hasCompanionsBadge")}"><path d="M8 4h10a2 2 0 0 1 2 2v10M4 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 13v4M7 15h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
           : "";
       }
@@ -11681,12 +11685,7 @@
         let base = pickPortionBase(pickProductSource);
         let targetG = Math.round(base * n * 10) / 10;
         $("#pick-grams").value = targetG > 0 ? calcFmt("grams", targetG) : "";
-        let isCompDish = Boolean(
-          pickProductSource &&
-            productComponents(pickProductSource).length &&
-            !productCompanions(pickProductSource).length,
-        );
-        if (isCompDish) {
+        if (pickIsCompositeDish()) {
           let currentComps = getPickActiveComps();
           let nutrients = calcCompositeNutrients(currentComps, targetG);
           updatePickNutrientFields(nutrients);
@@ -11738,7 +11737,7 @@
               `<button type="button" class="btn${m === pickMeal ? "" : " secondary"}" data-pick-meal="${m}">${t(m)}</button>`,
           )
           .join("");
-        let isCompDish = Boolean(p && productComponents(p).length && !productCompanions(p).length);
+        let isCompDish = productKindIsCompositeDish(productKindOf(p));
         $("#pick-portions")
           .closest(".field")
           .classList.toggle("hidden", isCompDish);
@@ -11752,7 +11751,7 @@
       }
       let pickOpenAddons = new Set();
       function pickMetaLine(p) {
-        let s = productCompanions(p).length
+        let s = productKindHasCompanions(productKindOf(p))
           ? { ...p, ...companionTotals(p) }
           : p;
         return `${Math.round((+s.grams || 0) * 10) / 10} ${t("g")} · ${Math.round(+s.kcal || 0)} ${t("kcal")} · ${formatProductMacrosShort(s)}`;
@@ -17794,12 +17793,7 @@
           pickN = Math.round((g / base) * 100) / 100;
           fillPortionSelect($("#pick-portions"), pickN);
         }
-        let isCompDish = Boolean(
-          pickProductSource &&
-            productComponents(pickProductSource).length &&
-            !productCompanions(pickProductSource).length,
-        );
-        if (isCompDish) {
+        if (pickIsCompositeDish()) {
           let currentComps = getPickActiveComps();
           let nutrients = calcCompositeNutrients(currentComps, g);
           updatePickNutrientFields(nutrients);
@@ -17848,8 +17842,9 @@
               : [];
         let isCompDish = Boolean(
           p &&
-            comps.length &&
-            !productCompanions(p).length,
+            productKindIsCompositeDish(
+              productKind({ components: comps, companions: productCompanions(p) }),
+            ),
         );
         if (isCompDish) {
           let currentComps = getPickActiveComps();
@@ -18608,7 +18603,7 @@
             (x) => x.id === ece.dataset.editCatalogProduct,
           );
           if (p) {
-            if (productComponents(p).length > 0) openCompositeModal(p, true);
+            if (productKindHasComponents(productKindOf(p))) openCompositeModal(p, true);
             else openProductModal(p, true);
           }
           return;
@@ -18627,7 +18622,7 @@
         if (pe) {
           let p = myProducts().find((x) => x.id === pe.dataset.editProduct);
           if (p) {
-            if (productComponents(p).length > 0) openCompositeModal(p);
+            if (productKindHasComponents(productKindOf(p))) openCompositeModal(p);
             else openProductModal(p);
           }
         }

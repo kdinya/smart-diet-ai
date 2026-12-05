@@ -82,13 +82,13 @@
 
 **Перевірка:** `npm run check`, `npm run test:unit:products`, `npm run test:unit`.
 
-### [ ] Етап 1. Одна функція визначення виду продукту
+### [x] Етап 1. Одна функція визначення виду продукту
 
-- [ ] Додати в `js/calc-nutrition.js` чисту функцію `productKind(p)` → `'simple' | 'addons' | 'dish' | 'plate' | 'mixed'` (експорт у `window` і `module.exports`).
-- [ ] Unit-тест `productKind` для кожного продукту з фікстури.
-- [ ] Знайти в `index.html` усі перевірки виду (`productComponents(p).length`, `productCompanions(p).length`, `isCompDish`, `openCompositeModal` у кнопках редагування) і замінити їх на `productKind`.
-- [ ] Для `mixed` поки поводитися як зараз для страви, але **не обнуляти** `companions`.
-- [ ] Smoke: `npm run test:smoke:products`; оновити `sw.js` CACHE.
+- [x] Додати в `js/calc-nutrition.js` чисту функцію `productKind(p)` → `'simple' | 'addons' | 'dish' | 'plate' | 'mixed'` (експорт у `window` і `module.exports`). Поруч — `productKindHasComponents`, `productKindHasCompanions`, `productKindIsCompositeDish`.
+- [x] Unit-тест `productKind` для кожного продукту з фікстури (`tests/unit/calc.test.mjs`).
+- [x] Знайти в `index.html` усі перевірки виду (`productComponents(p).length`, `productCompanions(p).length`, `isCompDish`, `openCompositeModal` у кнопках редагування) і замінити їх на `productKind` через `productKindOf(p)`, який бере вже очищені списки `productComponents` / `productCompanions`.
+- [x] Для `mixed` поки поводитися як зараз, але **не обнуляти** `companions`: значок, редагування і відкриття редактора страви — як для страви; вікно додавання в прийом — як раніше (через гілку з додатками). Редактор страви тепер зберігає наявні `companions` продукту.
+- [x] Smoke: `npm run test:smoke:products`; оновити `sw.js` CACHE.
 
 **Готово, коли:** еталон без змін; поведінка всіх наявних продуктів та сама; smoke зелений.
 
@@ -166,4 +166,5 @@
 
 | Дата | Етап | PR | Примітка |
 |---|---|---|---|
-| 2026-12-05 | 0 | — | Додано еталон розрахунків і збереження даних, версія `2026.12.3` |
+| 2026-12-05 | 0 | #131 | Додано еталон розрахунків і збереження даних, версія `2026.12.3` |
+| 2026-12-05 | 1 | — | `productKind` замість розрізнених перевірок виду; редактор страви не губить додатки змішаного продукту; версія не змінювалась |
