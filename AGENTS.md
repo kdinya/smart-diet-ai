@@ -1,6 +1,8 @@
 # AI Agent Guidelines & Technical Instructions for Smart Diet AI
 
 > **Note for AI Agents:** The repository owner may refer to this document as the instruction or manual. Whenever the user calls it the instruction or manual, they mean this file (`AGENTS.md`). Always consult and follow this file. See point 0 for the rules on updating it.
+>
+> **First step of every multi-step task:** create and push a working branch before editing code (point 11), so no work is lost if the local copy disappears.
 
 ---
 
@@ -52,7 +54,14 @@
 10. **Application Versioning:** Use `YYYY.MM.N` for every application release. Use the release year and month, with a sequence number starting at `1` for the first release in that month; increment the sequence for each additional release in the same month, and reset it to `1` when the year or month changes. Display the current app version in Settings and keep it synchronized with the release tag. When preparing release notes, always list changes in this order: **Added**, **Fixed**, then **Improved**; omit a category when there are no changes in it. When a change is small or non-critical (a label, wording, icon, or minor layout tweak), describe it generally in one short line, such as "Improved minor interface details", instead of listing the specific fields, labels, or wording that changed. Name a specific item only when it is a new feature or matters to users. Create a new application version, tag, or GitHub Release only when the user explicitly asks for a new version/release. For ordinary feature, fix, or improvement work without that explicit request, keep the current version and tags unchanged and update the latest version entry in the in-app version history by adding a concise description of the new functionality or improvements, preserving the required release-note category order.
    - **Release notes describe changes, not work history.** List each feature only once, in the version where it first appeared. If a feature was lost during later edits and then restored, do not mention it again as added or fixed. Summarize refinements generally ("Improved…", "Simplified…", "Optimized…"), merging related small changes into one line. Use **Added** only for genuinely new functionality. Do not list internal or technical work (tests, caches, refactoring, file structure) unless it changes something users notice. Keep `en` and `uk` notes identical in meaning and count.
 
-11. **Safely Save In-Progress GitHub Work:** For significant, multi-step, or unfinished changes, work in a dedicated branch created from the latest `main`. Save meaningful intermediate checkpoints as commits and push them to that branch so the work can be resumed later. Open a draft pull request when review or automated checks are useful; a draft PR is for review, while the branch commits are the saved work. Merge into `main` as soon as the change is complete and all relevant required checks pass; do not ask the repository owner for a separate merge approval. If any required check fails or an issue remains, do not merge. After merging, delete the feature branch when it is no longer needed. Do not create a branch or PR for a small, isolated change unless the repository owner requests it.
+11. **Branch First, Save Often (MANDATORY):**
+   - Before the first code edit of any task that touches more than one file or may span more than one session, create a branch from the latest `main` and push it to GitHub right away. The pushed branch, not the local sandbox, is the source of truth for in-progress work; local copies can disappear at any time.
+   - Push a checkpoint commit after each completed sub-step (a working piece whose syntax checks pass), not after every edit. Pull requests are squash-merged, so checkpoint messages may be short but must follow conventional commits.
+   - Open a draft pull request after the first checkpoint with a short checklist of the planned sub-steps, and tick items as they are pushed. The checklist lets any later session resume without re-reading the chat or the whole code.
+   - When resuming, check open pull requests and in-progress branches first (point 4) and continue from the pushed branch instead of starting over.
+   - To save AI limits, do not wait on or poll CI after checkpoint pushes. Use the narrowest local tests while working, and wait for the full required checks only once, before merging.
+   - Merge into `main` as soon as the change is complete and all relevant required checks pass; do not ask the repository owner for a separate merge approval. If any required check fails or an issue remains, do not merge. After merging, delete the branch.
+   - A small, isolated change (one file, one sub-step) may use a single short-lived branch and pull request without checkpoints.
 
 ---
 
