@@ -104,15 +104,17 @@ test.describe('Smoke: product add-ons', () => {
     await page.click('#product-new');
     await page.fill('#food-name', 'Coffee');
     await page.fill('#food-kcal', '5');
-    // A new product without add-ons is a simple product: its type stays empty.
-    await expect(page.locator('#product-type')).toHaveValue('');
-    await expect(page.locator('#product-main-field')).toBeHidden();
-    await expect(page.locator('#product-companion-add')).toBeVisible();
+    // A new product is a simple product: no add-on buttons until the type changes.
+    await expect(page.locator('#product-type')).toHaveValue('simple');
+    await expect(page.locator('#product-companion-add')).toBeHidden();
+    // Calories already typed in count as the main product entered by hand.
+    await chooseProductType(page, 'addons');
+    await expect(page.locator('#product-main-choice')).toBeHidden();
+    await expect(page.locator('#product-main-chosen')).toBeVisible();
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Milk' }).click();
     await expect(page.locator('#product-companions-list')).toContainText('Milk');
     await expect(page.locator('#product-type')).toHaveValue('addons');
-    await expect(page.locator('#product-main-field')).toBeVisible();
     await page.click('#food-save');
     await expect.poll(() => page.evaluate(() => state.products.find((p) => p.name === 'Coffee')?.companions)).toEqual([{ id: MILK, grams: 100, on: true }]);
   });
@@ -1308,21 +1310,30 @@ test.describe('Smoke: main product name', () => {
   const MAYO = '33333333-3333-4333-8333-333333333333';
   const mayo = { id: MAYO, name: 'Mayo', grams: 100, kcal: 680, protein: 1, fat: 75, carbs: 1 };
 
-  test('the main product of an add-on product has its own name, shown in bold and saved', async ({ page }) => {
-    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [mayo], foods: [], weights: [] });
+  const BEET = '44444444-4444-4444-8444-444444444444';
+  const beet = { id: BEET, name: 'Beetroot', grams: 100, kcal: 43, protein: 1.6, fat: 0.2, carbs: 9.6 };
+
+  test('the main product of an add-on product is picked from My products, shown in bold and saved', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [mayo, beet], foods: [], weights: [] });
     await openView(page, 'products');
     await page.click('#product-new');
     await page.fill('#food-name', 'Beetroot with mayo');
+    await expect(page.locator('#product-main-name')).toHaveCount(0);
     await chooseProductType(page, 'addons');
-    await expect(page.locator('#product-type')).toHaveValue('addons');
-    await expect(page.locator('#product-main-field')).toBeVisible();
-    await expect(page.locator('#product-main-name')).toHaveAttribute('placeholder', 'Beetroot with mayo');
-    await page.fill('#product-main-name', 'Beetroot');
-    await page.fill('#food-grams', '100');
-    await page.fill('#food-kcal', '43');
-    await page.fill('#food-protein', '1.6');
-    await page.fill('#food-fat', '0.2');
-    await page.fill('#food-carbs', '9.6');
+    // First the main product: from My products or by hand. Add-ons come after it.
+    await expect(page.locator('#product-main-choice')).toBeVisible();
+    await expect(page.locator('#food-kcal')).toBeHidden();
+    await expect(page.locator('#product-companion-add')).toBeHidden();
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).toHaveClass(/open/);
+    expect(await page.evaluate(() => state.products.some((p) => p.name === 'Beetroot with mayo'))).toBe(false);
+
+    await page.click('#product-main-pick');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Beetroot' }).first().click();
+    await expect(page.locator('#product-main-chosen-name')).toHaveText('Beetroot');
+    await expect(page.locator('#food-grams')).toHaveValue('100');
+    await expect(page.locator('#food-kcal')).toHaveValue('43');
+    await expect(page.locator('#food-carbs')).toHaveValue('9.6');
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Mayo' }).click();
     await expect(page.locator('#product-companions-summary [data-row="main"] .main-product-name')).toHaveText('Beetroot');
@@ -1336,11 +1347,47 @@ test.describe('Smoke: main product name', () => {
     await expect.poll(() => page.evaluate(() => state.foods[0]?.components?.[0]?.name)).toBe('Beetroot');
   });
 
+  test('the main product can be entered by hand and changed again', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: [mayo, beet], foods: [], weights: [] });
+    await openView(page, 'products');
+    await page.click('#product-new');
+    await page.fill('#food-name', 'Буряк з майонезом');
+    await chooseProductType(page, 'addons');
+    const fit = await page.evaluate(() => {
+      const m = document.querySelector('#modal .modal').getBoundingClientRect();
+      return [...document.querySelectorAll('#product-main-block .food-choice-card')].every((el) => {
+        const r = el.getBoundingClientRect();
+        return r.left >= m.left - 0.5 && r.right <= m.right + 0.5;
+      });
+    });
+    expect(fit).toBe(true);
+    await page.click('#product-main-manual');
+    await expect(page.locator('#food-kcal')).toBeVisible();
+    await expect(page.locator('#product-main-chosen-name')).toHaveText('Буряк з майонезом');
+    await page.fill('#food-grams', '120');
+    await page.fill('#food-kcal', '50');
+    await page.fill('#food-protein', '1');
+    await page.fill('#food-fat', '0');
+    await page.fill('#food-carbs', '11');
+    await page.click('#product-companion-add');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Mayo' }).click();
+    await page.click('#product-main-change');
+    await expect(page.locator('#product-main-choice')).toBeVisible();
+    await page.click('#product-main-manual');
+    await page.click('#food-save');
+    await expect.poll(() => page.evaluate(() => {
+      const p = state.products.find((x) => x.name === 'Буряк з майонезом');
+      return p && [p.grams, p.kcal, p.mainName || '', (p.companions || []).length];
+    })).toEqual([120, 50, '', 1]);
+  });
+
   test('switching to a plate adds the main product as an ingredient only once its data is entered', async ({ page }) => {
-    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [mayo], foods: [], weights: [] });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [mayo, beet], foods: [], weights: [] });
     await openView(page, 'products');
     await page.click('#product-new');
     await chooseProductType(page, 'addons');
+    await page.click('#product-main-manual');
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Mayo' }).click();
     // Nothing entered for the main product: only the add-on becomes an ingredient.
@@ -1350,16 +1397,12 @@ test.describe('Smoke: main product name', () => {
     await expect(page.locator('#composite-ingredients-list')).not.toContainText('Main product');
     await page.click('#modal-close');
 
-    // Name, grams, calories and macros entered: the main product comes along under its own name.
+    // A main product picked from My products comes along under its own name.
     await page.click('#product-new');
     await page.fill('#food-name', 'Beetroot with mayo');
     await chooseProductType(page, 'addons');
-    await page.fill('#product-main-name', 'Beetroot');
-    await page.fill('#food-grams', '100');
-    await page.fill('#food-kcal', '43');
-    await page.fill('#food-protein', '1.6');
-    await page.fill('#food-fat', '0.2');
-    await page.fill('#food-carbs', '9.6');
+    await page.click('#product-main-pick');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Beetroot' }).first().click();
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Mayo' }).click();
     await chooseProductType(page, 'plate');
@@ -1368,3 +1411,76 @@ test.describe('Smoke: main product name', () => {
   });
 });
 
+
+test.describe('Smoke: one add-to-meal window', () => {
+  const MILK2 = '55555555-5555-4555-8555-555555555555';
+  const COFFEE2 = '66666666-6666-4666-8666-666666666666';
+  const milk2 = { id: MILK2, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 3.6, carbs: 4.8 };
+  const coffee2 = { id: COFFEE2, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK2, grams: 50 }] };
+
+  test('choosing a product from a meal opens the same window as + in My products, for that meal and day', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [milk2, coffee2], foods: [], weights: [] });
+    await openView(page, 'diary');
+    await page.locator('#diary-meals [data-action="add-food"][data-meal="dinner"]').click();
+    await page.click('#pick-product');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Coffee' }).click();
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#pick-modal')).toHaveClass(/open/);
+    await expect(page.locator('#pick-companions-list')).toContainText('Milk');
+    await expect(page.locator('#pick-meals .btn:not(.secondary)')).toHaveText(/Dinner/);
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.meal, f.date === iso(), f.grams, f.kcal]))).toEqual([
+      ['Coffee', 'dinner', true, 150, 34],
+    ]);
+  });
+
+  test('a past diary day is kept when the product is added from that day', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [milk2, coffee2], foods: [], weights: [] });
+    const day = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 2); return d.toLocaleDateString('en-CA'); });
+    await page.evaluate((d) => openModal('food', 'lunch', null, null, d), day);
+    await page.click('#pick-product');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Milk' }).click();
+    await expect(page.locator('#pick-dates .btn:not(.secondary)')).toHaveAttribute('data-pick-date', day);
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.meal, f.date]))).toEqual([['Milk', 'lunch', day]]);
+  });
+
+  test('editing a meal entry with add-ons shows its type and recounts it, a simple entry has no type', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [milk2, coffee2], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Coffee')));
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.length)).toBe(1);
+    await page.evaluate(() => openModal('food', state.foods[0].meal, state.foods[0]));
+    await expect(page.locator('#food-method-field')).toBeVisible();
+    await expect(page.locator('#food-method')).toHaveValue('addons');
+    await page.locator('#food-method-field .dd-btn').click();
+    await page.locator('#food-method-field .dd-opt[data-value="plate"]').click();
+    await expect(page.locator('#food-method')).toHaveValue('plate');
+    await expect(page.locator('#food-components-field .component-card')).toHaveCount(2);
+    await expect(page.locator('#food-grams')).toHaveValue('150');
+    await expect(page.locator('#food-kcal')).toHaveValue('34');
+    await page.click('#food-save');
+    await expect.poll(() => page.evaluate(() => {
+      const f = state.foods[0];
+      return [f.grams, f.kcal, f.components.map((c) => [c.name, c.grams, c.isBase === true || c.id === '__base__'])];
+    })).toEqual([150, 34, [['Coffee', 100, false], ['Milk', 50, false]]]);
+
+    // Back to add-ons: the user picks the main product again.
+    await page.evaluate(() => openModal('food', state.foods[0].meal, state.foods[0]));
+    await expect(page.locator('#food-method')).toHaveValue('plate');
+    await page.locator('#food-method-field .dd-btn').click();
+    await page.locator('#food-method-field .dd-opt[data-value="addons"]').click();
+    await expect(page.locator('#confirm-choices .confirm-choice')).toHaveCount(2);
+    await page.click('#confirm-ok');
+    await expect(page.locator('#food-method')).toHaveValue('addons');
+    await page.click('#food-save');
+    await expect.poll(() => page.evaluate(() => state.foods[0].components.map((c) => [c.id === '__base__', c.grams]))).toEqual([[true, 100], [false, 50]]);
+
+    await page.evaluate(() => {
+      state.foods.push({ id: 's-bread', name: 'Bread', meal: 'lunch', grams: 50, kcal: 120, protein: 4, fat: 1, carbs: 24, date: iso() });
+      openModal('food', 'lunch', state.foods.find((f) => f.id === 's-bread'));
+    });
+    await expect(page.locator('#food-method-field')).toBeHidden();
+  });
+});

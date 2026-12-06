@@ -8220,63 +8220,102 @@
         $("#product-main-block")?.classList.add("hidden");
         $("#food-fields")?.classList.remove("product-derived", "product-main-pending");
       }
+      // The type whose parts stay hidden while a product is switched to simple;
+      // they come back when another type is picked before saving.
+      let productHiddenType = null;
       async function chooseProductType(next) {
-        let select = $("#product-type");
         if (!PRODUCT_TYPES.includes(next) || next === productType) {
           syncProductTypeSelect();
           return;
         }
-        // The main product is never lost when the type changes.
-        let fromIng = productTypeHasIngredients(productType),
-          toIng = productTypeHasIngredients(next);
-        // Recipe or plate -> add-ons: the user picks the main product. Recipe or
-        // plate -> simple keeps the ingredients hidden until the product is saved.
-        if (next === "addons" && fromIng && currentCompositeIngredients.length) {
-          let mainId = await chooseMainIngredient(next);
-          if (mainId === null) {
+        let from =
+          productType === "simple" && productHiddenType
+            ? productHiddenType
+            : productType;
+        // Any type -> simple: the parts are only hidden, not removed, until saving.
+        if (next === "simple") {
+          let lost = [];
+          if (currentCompositeIngredients.length)
+            lost.push(
+              t("productTypeLostIngredients").replace(
+                "{n}",
+                currentCompositeIngredients.length,
+              ),
+            );
+          if (editingCompanions.length)
+            lost.push(
+              t("productTypeLostAddons").replace("{n}", editingCompanions.length),
+            );
+          if (
+            lost.length &&
+            !(await askConfirm(
+              t("productTypeSwitchDrop").replace("{list}", lost.join(", ")),
+              t("compositionSwitchOk"),
+            ))
+          ) {
             syncProductTypeSelect();
             return;
           }
+          if (
+            productTypeHasIngredients(productType) &&
+            currentCompositeIngredients.length
+          ) {
+            // The product keeps the totals it showed.
+            let tot = compositeEditorTotals(productType === "plate");
+            if (tot.grams > 0)
+              CALC_KEYS.forEach(
+                (k, i) => ($("#" + CALC_IDS[i]).value = calcFmt(k, tot[k])),
+              );
+          }
+          productHiddenType =
+            currentCompositeIngredients.length || editingCompanions.length
+              ? productType
+              : null;
+          productType = next;
+          renderProductComposition();
+          calcSnapshot();
+          return;
+        }
+        let wasSimple = productType === "simple",
+          restore = () => {
+            productType = wasSimple ? "simple" : from;
+            productHiddenType = wasSimple && from !== "simple" ? from : null;
+            syncProductTypeSelect();
+          };
+        productHiddenType = null;
+        // Back to the type the hidden parts came from: they simply show again.
+        if (from === next && productType === "simple") {
+          productType = next;
+          renderProductComposition();
+          renderCompositeIngredients();
+          updateCompositeSummary();
+          renderProductCompanions();
+          return;
+        }
+        productType = from;
+        let fromIng = productTypeHasIngredients(from),
+          toIng = productTypeHasIngredients(next);
+        // Recipe or plate -> add-ons: the user picks the main product.
+        if (next === "addons" && fromIng && currentCompositeIngredients.length) {
+          let mainId = await chooseMainIngredient(next);
+          if (mainId === null) return restore();
           convertProductParts(next, mainId);
           return;
         }
         // Simple or add-ons -> recipe or plate: the main product and the add-ons
-        // become ingredients (a list kept from an earlier switch comes back instead).
+        // become ingredients.
         if (!fromIng && toIng && !currentCompositeIngredients.length) {
           convertProductParts(next);
           return;
         }
-        let lost = [];
-        if (!productTypeHasIngredients(next) && currentCompositeIngredients.length)
-          lost.push(
-            t("productTypeLostIngredients").replace(
-              "{n}",
-              currentCompositeIngredients.length,
-            ),
-          );
-        if (!productTypeHasAddons(next) && editingCompanions.length)
-          lost.push(
-            t("productTypeLostAddons").replace("{n}", editingCompanions.length),
-          );
-        let message = lost.length
-          ? t("productTypeSwitchDrop").replace("{list}", lost.join(", "))
-          : currentCompositeIngredients.length &&
-              productTypeHasIngredients(productType) &&
-              (next === "plate") !== (productType === "plate")
+        let message =
+          currentCompositeIngredients.length &&
+          fromIng &&
+          (next === "plate") !== (from === "plate")
             ? t(next === "plate" ? "compositionSwitchToPlate" : "compositionSwitchToDish")
             : "";
-        if (message && !(await askConfirm(message, t("compositionSwitchOk")))) {
-          syncProductTypeSelect();
-          return;
-        }
-        // Recipe or plate -> simple: the product keeps the totals it showed.
-        if (next === "simple" && fromIng && currentCompositeIngredients.length) {
-          let tot = compositeEditorTotals(productType === "plate");
-          if (tot.grams > 0)
-            CALC_KEYS.forEach(
-              (k, i) => ($("#" + CALC_IDS[i]).value = calcFmt(k, tot[k])),
-            );
-        }
+        if (message && !(await askConfirm(message, t("compositionSwitchOk"))))
+          return restore();
         // Simple -> add-ons: values already entered are the main product.
         if (next === "addons" && !productMainSet && productMainFilled())
           productMainSet = true;
@@ -8389,6 +8428,7 @@
           catalogAddonSnap,
           companions: editingCompanions.map((c) => ({ ...c })),
           type: productType,
+          hiddenType: productHiddenType,
           open: new Set(openCompanions),
           scroll: $("#modal .modal")?.scrollTop || 0,
         };
@@ -12048,6 +12088,7 @@
         fillFood(p || { grams: 100 });
         editorMainValue = p && typeof p.mainName === "string" ? p.mainName : "";
         productMainSet = Boolean(p);
+        productHiddenType = null;
         editingCompanions = productCompanions(p || {});
         if (restore) {
           editingProductId = restore.editingProductId;
@@ -12065,6 +12106,7 @@
           $("#product-note-toggle").classList.toggle("hidden", restore.noteOpen);
           editingCompanions = restore.companions;
           productType = restore.type;
+          productHiddenType = restore.hiddenType || null;
           openCompanions = new Set(restore.open);
         } else {
           pendingAddonProducts = new Map();

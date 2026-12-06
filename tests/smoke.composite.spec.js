@@ -38,8 +38,7 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     await expect(page.locator('#modal')).toHaveClass(/open/);
     await expect(page.locator('#product-type-modal')).toHaveCount(0);
     await expect(page.locator('#product-composition-dish')).toBeHidden();
-    await expect(page.locator('#product-type')).toHaveValue('');
-    await expect(page.locator('#product-type option[value="simple"]')).toHaveCount(0);
+    await expect(page.locator('#product-type')).toHaveValue('simple');
     await page.fill('#food-name', 'Shawarma');
 
     // 2. Choose the recipe dish type; the ingredient list appears
