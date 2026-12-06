@@ -6932,3 +6932,14 @@ body.dialog-open .scroll-to-top-btn {
 .product-main-chosen .btn {
   flex: none;
 }
+#product-main-cancel {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+#product-main-cancel.hidden {
+  display: none;
+}
+.companion-portion-note {
+  white-space: pre-line;
+}
