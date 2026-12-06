@@ -591,11 +591,11 @@ button {
   grid-template-columns: minmax(0, 1fr);
   max-width: 180px;
 }
-/* The delete icon sits in the opened card, to the right of the fields, in its top
-   right corner under the expand button; it is hidden with the fields when collapsed. */
+/* The delete icon sits in the opened card in one row with the portion and gram
+   fields, under the expand button; it is hidden with the fields when collapsed. */
 .companion-controls.has-remove {
   grid-template-columns: repeat(2, minmax(0, 1fr)) 28px;
-  align-items: start;
+  align-items: end;
   max-width: none;
 }
 .companion-controls.is-single.has-remove {
@@ -606,6 +606,8 @@ button {
   height: 28px;
   margin: 0;
   justify-self: end;
+  align-self: end;
+  margin-bottom: var(--companion-remove-offset, 8px);
 }
 .companion-row:not(.collapsed) .companion-toggle .product-chevron,
 .component-card:not(.collapsed) .companion-toggle .product-chevron {

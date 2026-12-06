@@ -888,6 +888,48 @@ test.describe('Smoke: product add-ons', () => {
     await page.click('#modal-close');
   });
 
+  test('add-on checkboxes in the product editor decide which add-ons count in the product totals', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const SUGAR_ID = '33333333-3333-4333-8333-333333333333';
+    const sugar = { id: SUGAR_ID, name: 'Sugar', grams: 100, kcal: 400, protein: 0, fat: 0, carbs: 100 };
+    const coffee = { id: COFFEE, name: 'Coffee', grams: 200, kcal: 4, protein: 0.6, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 50 }, { id: SUGAR_ID, grams: 10, on: false }] };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [coffee, milk, sugar], foods: [], weights: [] });
+    await page.evaluate(() => openProductModal(state.products.find((p) => p.name === 'Coffee')));
+    const milkCard = page.locator(`#product-companions-list [data-companion-card="${MILK}"]`);
+    const sugarCard = page.locator(`#product-companions-list [data-companion-card="${SUGAR_ID}"]`);
+    const order = await milkCard.evaluate((el) => [...el.querySelector('.companion-toggle-label').children].map((c) => c.matches('input') ? 'checkbox' : 'name'));
+    expect(order).toEqual(['checkbox', 'name']);
+    await expect(milkCard.locator(`input[data-companion-on="${MILK}"]`)).toBeChecked();
+    await expect(sugarCard.locator(`input[data-companion-on="${SUGAR_ID}"]`)).not.toBeChecked();
+    await expect(sugarCard).toHaveClass(/is-off/);
+    await expect(page.locator('#product-companions-summary .companion-summary-kcal')).toContainText('+32');
+
+    await milkCard.locator(`[data-companion-toggle="${MILK}"]`).click();
+    const [dd, grams, del] = await Promise.all([
+      milkCard.locator('.companion-field').first().boundingBox(),
+      milkCard.locator('.companion-input-wrap').boundingBox(),
+      milkCard.locator(`[data-companion-remove="${MILK}"]`).boundingBox(),
+    ]);
+    expect(del.x).toBeGreaterThanOrEqual(grams.x + grams.width);
+    expect(del.y).toBeGreaterThanOrEqual(grams.y);
+    expect(del.y + del.height).toBeLessThanOrEqual(grams.y + grams.height);
+    expect(dd.y + dd.height).toBeGreaterThanOrEqual(del.y + del.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+    await sugarCard.locator(`input[data-companion-on="${SUGAR_ID}"]`).check();
+    await milkCard.locator(`input[data-companion-on="${MILK}"]`).uncheck();
+    await expect(page.locator('#product-companions-summary .companion-summary-kcal')).toContainText('+40');
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    await expect.poll(() => page.evaluate(() => state.products.find((p) => p.name === 'Coffee').companions.map((c) => [c.id, c.grams, c.on]))).toEqual([[MILK, 50, false], [SUGAR_ID, 10, true]]);
+
+    await openView(page, 'products');
+    const item = page.locator(`.product-item[data-product-id="${COFFEE}"]`);
+    await item.locator('.product-toggle-main').click();
+    await expect(item.locator('.product-info')).toContainText('210 g · 44 kcal');
+    await expect(item.locator('.product-info')).toContainText('C 10');
+  });
+
   test('add-on card shows portions dropdown and calculated calories/macros, updating bidirectionally', async ({ page }) => {
     const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 100 }] };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [coffee, milk], foods: [], weights: [] });
