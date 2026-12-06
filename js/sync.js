@@ -54,6 +54,7 @@
       ...(typeof x.note === "string"
         ? { note: x.note.trim().slice(0, 2000) }
         : { note: "" }),
+      main_name: typeof x.mainName === "string" ? x.mainName.trim().slice(0, 120) : "",
       ...(Array.isArray(x.companions)
         ? { companions: sanitizeCompanions(x.companions) }
         : Array.isArray(x.components) && x.components.length
@@ -243,10 +244,11 @@
     if (
       error &&
       table === "products" &&
-      /column.*note/i.test(error.message || "")
+      /column/i.test(error.message || "") && /note|main_name/i.test(error.message || "")
     ) {
       items.forEach((x) => {
         delete x.row.note;
+        delete x.row.main_name;
       });
       ({ error } = await sbClient.from(table).upsert(
         items.map((x) => x.row),

@@ -74,6 +74,8 @@ test('cloudProductRow maps product and handles companion and note limits', () =>
   assert.equal(row.verified, true);
   assert.equal(row.note, 'Смачний сир');
   assert.equal(row.companions.length, 1);
+  assert.equal(row.main_name, '');
+  assert.equal(cloudProductRow({ ...prod, mainName: '  Буряк  ' }, 'user-123').main_name, 'Буряк');
 });
 
 test('cloudWeightRow validates range and rounds value', () => {

@@ -82,8 +82,9 @@ const { chooseProductType, test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PRE
     await expect(page.locator('#product-calc-buttons')).toBeVisible();
     await expect(page.locator('#composite-modal')).toHaveCount(0);
     await expect(page.locator('#product-type-field')).toBeVisible();
-    await expect(page.locator('#product-type')).toHaveValue('addons');
-    await expect(page.locator('#product-type option')).toHaveCount(3);
+    await expect(page.locator('#product-type')).toHaveValue('');
+    await expect(page.locator('#product-type-field .dd-btn')).toHaveText(/^\s*$/);
+    await expect(page.locator('#product-type option:not([hidden])')).toHaveCount(3);
     await expect(page.locator('#product-composition-dish')).toBeHidden();
     await expect(page.locator('#product-companions-list .companion-row')).toHaveCount(0);
     const order = await page.evaluate(() => {
@@ -611,7 +612,7 @@ test.describe('Smoke: single product editor', () => {
   test('switching between add-ons and recipe or plate converts the parts, other switches ask first', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: all, foods: [], weights: [] });
     const type = page.locator('#product-type');
-    expect(await page.locator('#product-type option').evaluateAll((o) => o.map((x) => x.value))).toEqual(['addons', 'plate', 'dish']);
+    expect(await page.locator('#product-type option').evaluateAll((o) => o.map((x) => x.value))).toEqual(['', 'addons', 'plate', 'dish']);
 
     // Recipe -> add-ons: the user picks the main product, the rest are add-ons.
     await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), salad.id);
@@ -717,9 +718,9 @@ test.describe('Smoke: single product editor', () => {
     await page.click('#modal-close');
     expect(await snapshot(page, salad.id)).toEqual(before);
 
-    // A saved simple product opens as add-ons with none; to a plate it becomes the first ingredient.
+    // A saved simple product opens with an empty type; to a plate it becomes the first ingredient.
     await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), apple.id);
-    await expect(type).toHaveValue('addons');
+    await expect(type).toHaveValue('');
     await chooseProductType(page, 'plate');
     await expect(page.locator('#confirm-modal')).not.toHaveClass(/open/);
     await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(1);
@@ -728,7 +729,7 @@ test.describe('Smoke: single product editor', () => {
 
     // A new product with nothing entered has no main product to turn into an ingredient.
     await page.evaluate(() => openProductModal(null));
-    await expect(type).toHaveValue('addons');
+    await expect(type).toHaveValue('');
     await chooseProductType(page, 'dish');
     await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(0);
     await page.click('#modal-close');

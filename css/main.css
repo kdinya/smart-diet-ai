@@ -6904,3 +6904,8 @@ body.dialog-open .scroll-to-top-btn {
 .product-is-composite.product-type-plate {
   color: #0284c7;
 }
+
+/* The main product of an add-on product is named, in bold. */
+.main-product-name {
+  font-weight: 700;
+}
