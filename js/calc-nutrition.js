@@ -503,17 +503,18 @@ function addonsToIngredients(main, companions, lookup, newId, plate) {
   return withPlateFlag(list, plate === true);
 }
 
-// Recipe or plate -> add-on product: the first checked ingredient (or the first one)
-// becomes the main product, every other ingredient becomes an add-on with the same grams
+// Recipe or plate -> add-on product: the ingredient the user chose (mainId), else the
+// first checked one (or the first one) becomes the main product, every other ingredient becomes an add-on with the same grams
 // and checkbox state. An add-on must point to a saved product: an ingredient is matched
 // by its id, then by its name; one with no saved product is returned in `created`
 // as a new product (its own values) that the caller saves together with the product.
-function ingredientsToAddons(components, lookup, findByName, newId) {
+function ingredientsToAddons(components, lookup, findByName, newId, mainId) {
   let list = (components || []).filter(c => c && typeof c === 'object' && +c.grams > 0),
       find = typeof lookup === 'function' ? lookup : () => null,
       byName = typeof findByName === 'function' ? findByName : () => null,
       makeId = typeof newId === 'function' ? newId : () => 'p-' + Date.now() + Math.random(),
-      mainIdx = list.findIndex(c => c.enabled !== false);
+      mainIdx = mainId != null ? list.findIndex(c => c.id === mainId) : -1;
+  if (mainIdx < 0) mainIdx = list.findIndex(c => c.enabled !== false);
   if (mainIdx < 0) mainIdx = 0;
   let m = list[mainIdx],
       main = m ? {

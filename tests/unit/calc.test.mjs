@@ -721,3 +721,12 @@ test('ingredientsToAddons: first checked ingredient is the main product, the res
   assert.equal(got.created.length, 1);
   assert.deepEqual([got.created[0].name, got.created[0].grams, got.created[0].kcal], ['Mayo', 20, 130]);
 });
+
+test('ingredientsToAddons: the chosen ingredient becomes the main product', () => {
+  const got = calc.ingredientsToAddons([
+    { id: 'a', name: 'Rice', grams: 200, kcal: 260, enabled: true },
+    { id: 'b', name: 'Beef', grams: 100, kcal: 250, enabled: true },
+  ], () => null, () => null, () => 'n', 'b');
+  assert.equal(got.main.name, 'Beef');
+  assert.deepEqual(got.companions, [{ id: 'n', grams: 200, on: true }]);
+});

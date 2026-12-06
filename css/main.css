@@ -3850,6 +3850,28 @@ summary.friends-collapsible-summary::marker {
 .confirm-actions .btn {
   flex: 1;
 }
+.confirm-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: -6px 0 18px;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+.confirm-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.confirm-choice input {
+  flex: none;
+  margin: 0;
+}
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);

@@ -611,16 +611,25 @@ test.describe('Smoke: single product editor', () => {
     const type = page.locator('#product-type');
     expect(await page.locator('#product-type option').evaluateAll((o) => o.map((x) => x.value))).toEqual(['simple', 'addons', 'plate', 'dish']);
 
-    // Recipe -> add-ons: the first checked ingredient is the main product, the rest are add-ons.
+    // Recipe -> add-ons: the user picks the main product, the rest are add-ons.
     await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), salad.id);
     await chooseProductType(page, 'addons');
-    await expect(page.locator('#confirm-modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
+    const choices = page.locator('#confirm-choices .confirm-choice');
+    await expect(choices).toHaveCount(4);
+    await expect(page.locator('#confirm-choices input:checked')).toHaveValue('i-cucumber');
+    await page.click('#confirm-cancel');
+    await expect(type).toHaveValue('dish');
+    await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(4);
+    await chooseProductType(page, 'addons');
+    await choices.filter({ hasText: 'Tomato' }).click();
+    await page.click('#confirm-ok');
     await expect(type).toHaveValue('addons');
     await expect(page.locator('#food-kcal')).toBeVisible();
-    await expect(page.locator('#food-grams')).toHaveValue('300');
-    await expect(page.locator('#food-kcal')).toHaveValue('45');
+    await expect(page.locator('#food-grams')).toHaveValue('250');
+    await expect(page.locator('#food-kcal')).toHaveValue('50');
     await expect(page.locator('#product-companions-list .companion-row')).toHaveCount(3);
-    await expect(page.locator('#product-companions-list')).toContainText('Tomato');
+    await expect(page.locator('#product-companions-list')).toContainText('Cucumber');
     await expect(page.locator('#product-companions-list')).toContainText('Cheese');
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
@@ -629,8 +638,8 @@ test.describe('Smoke: single product editor', () => {
       const name = (cid) => state.products.find((x) => x.id === cid)?.name;
       return { grams: p.grams, kcal: p.kcal, components: p.components || [], companions: (p.companions || []).map((c) => [name(c.id), c.grams, c.on]) };
     }, salad.id)).toEqual({
-      grams: 300, kcal: 45, components: [],
-      companions: [['Tomato', 250, true], ['Oil', 20, true], ['Cheese', 50, false]],
+      grams: 250, kcal: 50, components: [],
+      companions: [['Cucumber', 300, true], ['Oil', 20, true], ['Cheese', 50, false]],
     });
     expect(await page.evaluate(() => {
       const p = state.products.find((x) => x.name === 'Oil');
@@ -652,6 +661,9 @@ test.describe('Smoke: single product editor', () => {
     await page.click('#confirm-ok');
     await expect(type).toHaveValue('plate');
     await chooseProductType(page, 'addons');
+    await expect(page.locator('#confirm-choices input:checked')).toHaveValue(/.+/);
+    await expect(page.locator('#confirm-choices .confirm-choice').first()).toContainText('Bread with add-ons');
+    await page.click('#confirm-ok');
     await expect(type).toHaveValue('addons');
     await expect(page.locator('#food-grams')).toHaveValue('30');
     await expect(page.locator('#product-companions-list .companion-row')).toHaveCount(2);
@@ -674,15 +686,43 @@ test.describe('Smoke: single product editor', () => {
     });
   });
 
-  test('switching to simple asks before a list would be dropped and keeps it until saving', async ({ page }) => {
+  test('switching to simple keeps the chosen main product and asks before a list would be dropped', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: all, foods: [], weights: [] });
+    const type = page.locator('#product-type');
     await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), salad.id);
     await chooseProductType(page, 'simple');
     await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
-    await expect(page.locator('#confirm-modal')).toContainText('ingredients (4)');
+    await expect(page.locator('#confirm-modal')).toContainText('removed when you save');
     await page.click('#confirm-cancel');
-    await expect(page.locator('#product-type')).toHaveValue('dish');
+    await expect(type).toHaveValue('dish');
     await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(4);
+    await chooseProductType(page, 'simple');
+    await page.locator('#confirm-choices .confirm-choice', { hasText: 'Oil' }).click();
+    await page.click('#confirm-ok');
+    await expect(type).toHaveValue('simple');
+    await expect(page.locator('#food-grams')).toHaveValue('20');
+    await expect(page.locator('#food-kcal')).toHaveValue('180');
+    // Back to a recipe before saving: the whole list returns once, nothing is doubled.
+    await chooseProductType(page, 'dish');
+    await expect(type).toHaveValue('dish');
+    await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(4);
+    await chooseProductType(page, 'simple');
+    await page.locator('#confirm-choices .confirm-choice', { hasText: 'Oil' }).click();
+    await page.click('#confirm-ok');
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    expect(await page.evaluate((id) => {
+      const p = state.products.find((x) => x.id === id);
+      return [p.grams, p.kcal, p.fat, (p.components || []).length];
+    }, salad.id)).toEqual([20, 180, 20, 0]);
+
+    // A saved simple product -> plate: the product itself becomes the first ingredient.
+    await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), apple.id);
+    await chooseProductType(page, 'plate');
+    await expect(page.locator('#confirm-modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(1);
+    await expect(page.locator('#composite-ingredients-list')).toContainText('Apple');
+    await page.click('#modal-close');
 
     await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), bread.id);
     await chooseProductType(page, 'simple');

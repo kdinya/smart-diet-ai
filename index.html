@@ -3599,6 +3599,7 @@
           Please confirm
         </h2>
         <p id="confirm-message" class="confirm-message"></p>
+        <div id="confirm-choices" class="confirm-choices hidden" role="radiogroup"></div>
         <div class="form-row confirm-actions">
           <button type="button" class="btn ghost" id="confirm-cancel">
             Cancel</button
@@ -8133,11 +8134,22 @@
           select.value = productType;
           return;
         }
-        // Add-on product <-> recipe or plate: the parts are converted, nothing is lost.
-        let convert =
-          (productTypeHasAddons(productType) && productTypeHasIngredients(next)) ||
-          (productTypeHasIngredients(productType) && productTypeHasAddons(next));
-        if (convert) {
+        // The main product is never lost when the type changes.
+        let fromIng = productTypeHasIngredients(productType),
+          toIng = productTypeHasIngredients(next);
+        // Recipe or plate -> add-ons or simple: the user picks the main product.
+        if (fromIng && !toIng && currentCompositeIngredients.length) {
+          let mainId = await chooseMainIngredient(next);
+          if (mainId === null) {
+            select.value = productType;
+            return;
+          }
+          convertProductParts(next, mainId);
+          return;
+        }
+        // Simple or add-ons -> recipe or plate: the main product and the add-ons
+        // become ingredients (a list kept from an earlier switch comes back instead).
+        if (!fromIng && toIng && !currentCompositeIngredients.length) {
           convertProductParts(next);
           return;
         }
@@ -8170,17 +8182,51 @@
         updateCompositeSummary();
         renderProductCompanions();
       }
-      function convertProductParts(next) {
+      function convertibleIngredients() {
+        return currentCompositeIngredients.filter((c) => +c.grams > 0);
+      }
+      async function chooseMainIngredient(next) {
+        let list = convertibleIngredients();
+        if (list.length <= 1) return list[0]?.id ?? "";
+        let first = list.find((c) => c.enabled !== false) || list[0];
+        return askChoice(
+          t(next === "simple" ? "chooseMainSimple" : "chooseMainAddons"),
+          list.map((c) => ({
+            value: c.id,
+            label: `${c.name} · ${Math.round(+c.grams * 10) / 10} ${t("g")}`,
+          })),
+          first.id,
+          t("compositionSwitchOk"),
+        );
+      }
+      function convertProductParts(next, mainId) {
         let v = CALC_IDS.map((id) => +$("#" + id).value || 0);
-        if (productTypeHasIngredients(next)) {
-          let main = {
+        if (next === "simple") {
+          // The chosen ingredient becomes the product; the list stays until saving,
+          // so switching back to a recipe or plate brings it back unchanged.
+          let m =
+            convertibleIngredients().find((c) => c.id === mainId) ||
+            convertibleIngredients()[0];
+          if (m)
+            [m.grams, m.kcal, m.protein, m.fat, m.carbs].forEach(
+              (x, i) => ($("#" + CALC_IDS[i]).value = Math.round((+x || 0) * 10) / 10),
+            );
+        } else if (productTypeHasIngredients(next)) {
+          // A new simple product with nothing entered has no main product yet.
+          let hasMain =
+            v[0] > 0 &&
+            (productTypeHasAddons(productType) ||
+              editingProductId ||
+              isEditingCatalogProduct ||
+              v.slice(1).some((x) => x > 0));
+          let main = hasMain ? {
             name: $("#food-name").value.trim() || t("mainProductLabel"),
             grams: v[0],
             kcal: v[1],
             protein: v[2],
             fat: v[3],
             carbs: v[4],
-          };
+          } : null;
           currentCompositeIngredients = addonsToIngredients(
             main,
             editingCompanions,
@@ -8197,6 +8243,7 @@
               (id) => notSelf(companionProduct(id)),
               (n) => notSelf(findProduct(n)),
               () => crypto.randomUUID(),
+              mainId,
             );
           r.created.forEach((item) => {
             if (isEditingCatalogProduct) {
@@ -21876,6 +21923,8 @@
       }
       function askConfirm(message, okText) {
         if (confirmResolve) settleConfirm(false);
+        $("#confirm-choices").innerHTML = "";
+        $("#confirm-choices").classList.add("hidden");
         return new Promise((resolve) => {
           confirmResolve = resolve;
           $("#confirm-message").textContent = message;
@@ -21884,6 +21933,26 @@
           $("#confirm-modal").classList.add("open");
           updateScrollLock();
           $("#confirm-ok").focus();
+        });
+      }
+      // A confirm dialog with one choice from a list; resolves the chosen value or null.
+      function askChoice(message, options, selected, okText) {
+        return new Promise((resolve) => {
+          askConfirm(message, okText).then((ok) => {
+            let box = $("#confirm-choices"),
+              picked = box.querySelector("input:checked")?.value;
+            box.innerHTML = "";
+            box.classList.add("hidden");
+            resolve(ok ? (picked ?? selected) : null);
+          });
+          let box = $("#confirm-choices");
+          box.innerHTML = options
+            .map(
+              (o) =>
+                `<label class="confirm-choice"><input type="radio" name="confirm-choice" value="${esc(o.value)}"${o.value === selected ? " checked" : ""}><span>${esc(o.label)}</span></label>`,
+            )
+            .join("");
+          box.classList.remove("hidden");
         });
       }
       $("#confirm-ok").onclick = () => settleConfirm(true);
