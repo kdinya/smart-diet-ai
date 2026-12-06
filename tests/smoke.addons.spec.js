@@ -1473,6 +1473,67 @@ test.describe('Smoke: main product name', () => {
       await page.click('#modal-close');
     }
   });
+
+  test('a main product removed from the ingredients stays removed, the trash button clears it and saving needs a main product', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [mayo, beet], foods: [], weights: [] });
+    await openView(page, 'products');
+    await page.click('#product-new');
+    await page.fill('#food-name', 'Beetroot with mayo');
+    await chooseProductType(page, 'addons');
+    await page.click('#product-main-pick');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Beetroot' }).first().click();
+    await page.click('#product-companion-add');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Mayo' }).click();
+    await chooseProductType(page, 'dish');
+    const beetCard = page.locator('#composite-ingredients-list .component-card', { hasText: 'Beetroot' });
+    await expect(beetCard).toHaveCount(1);
+    await beetCard.locator('.companion-toggle').click();
+    await beetCard.locator('[data-composite-ingredient-remove]').click();
+    await page.click('#confirm-ok');
+    await expect(beetCard).toHaveCount(0);
+    // Back to add-ons with only Mayo: it is offered as the main product, Beetroot is gone.
+    await chooseProductType(page, 'addons');
+    await expect(page.locator('#product-main-chosen-name')).toHaveText('Mayo');
+    await expect(page.locator('#product-companions-list')).not.toContainText('Beetroot');
+    await chooseProductType(page, 'plate');
+    await expect(page.locator('#composite-ingredients-list')).not.toContainText('Beetroot');
+    await chooseProductType(page, 'addons');
+
+    // The trash button next to Change removes the main product and its values.
+    const remove = page.locator('#product-main-remove');
+    await expect(remove).toBeVisible();
+    const fits = await page.evaluate(() => {
+      const m = document.querySelector('#modal .modal').getBoundingClientRect(),
+        r = document.querySelector('#product-main-remove').getBoundingClientRect();
+      return r.left >= m.left - 0.5 && r.right <= m.right + 0.5;
+    });
+    expect(fits).toBe(true);
+    await remove.click();
+    await expect(page.locator('#product-main-choice')).toBeVisible();
+    await expect(page.locator('#product-main-chosen')).toBeHidden();
+    await page.click('#food-save');
+    await expect.poll(() => page.evaluate(() => notifications.filter((n) => n.text.startsWith('Choose the main product first')).length)).toBe(1);
+    // A main product chosen by hand with nothing entered is not enough either.
+    await page.click('#product-main-manual');
+    await page.click('#food-save');
+    await expect.poll(() => page.evaluate(() => notifications.filter((n) => n.text.startsWith('Choose the main product first')).length)).toBe(2);
+    expect(await page.evaluate(() => state.products.some((p) => p.name === 'Beetroot with mayo'))).toBe(false);
+    await chooseProductType(page, 'plate');
+    await expect(page.locator('#composite-ingredients-list')).not.toContainText('Mayo');
+  });
+
+  test('the product type description uses the highlighted block in the product window', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [mayo, beet], foods: [], weights: [] });
+    await openView(page, 'products');
+    await page.click('#product-new');
+    await chooseProductType(page, 'plate');
+    const style = await page.evaluate(() => {
+      const s = getComputedStyle(document.querySelector('#product-type-hint'));
+      return [s.borderLeftWidth, s.borderLeftStyle, s.borderLeftColor, s.backgroundColor];
+    });
+    expect(style).toEqual(['3px', 'solid', 'rgb(40, 117, 79)', 'rgb(244, 246, 242)']);
+  });
 });
 
 

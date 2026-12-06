@@ -3870,7 +3870,8 @@
               </div>
               <div class="product-main-chosen hidden" id="product-main-chosen">
                 <strong class="main-product-name" id="product-main-chosen-name"></strong
-                ><button type="button" class="btn small ghost" id="product-main-change" data-i18n="mainProductChange">Change</button>
+                ><button type="button" class="btn small ghost" id="product-main-change" data-i18n="mainProductChange">Change</button
+                ><button type="button" class="companion-remove" id="product-main-remove" data-i18n-label="mainProductRemove" aria-label="Remove main product" title="Remove main product"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
               </div>
             </div>
             <div class="field hidden" id="product-calc-field">
@@ -6322,12 +6323,14 @@
               "A product shared with a friend now arrives with its add-ons and correct totals.",
               "After an app update, windows no longer show untranslated labels or old styles until a reload.",
               "Switching a product with add-ons to a plate or a recipe dish no longer loses its main product.",
+              "A main product removed from the ingredients no longer comes back when the product type is switched.",
             ],
             uk: [
               "Імпорт резервної копії тепер зберігає інгредієнти страв, додатки, позначки перевірки та склад записів.",
               "Продукт, надісланий другу, тепер приходить разом із додатками й правильними підсумками.",
               "Після оновлення застосунку вікна більше не показують неперекладені підписи чи старі стилі до перезавантаження.",
               "Зміна типу продукту з додатками на тарілку чи страву за рецептом більше не губить основний продукт.",
+              "Основний продукт, видалений з інгредієнтів, більше не повертається під час зміни типу продукту.",
             ],
           },
           improved: {
@@ -6343,8 +6346,8 @@
               "In the product window, add-ons can be switched on or off with a checkbox; only checked add-ons count in the product totals and in My products.",
               "In the product window, a recipe dish shows its totals per 100 g, a plate shows the totals of the grams entered, and a product with add-ons shows the main product, the add-ons and the overall total separately.",
               "A new product starts as a simple product, which can be chosen like any other type; switching to it hides the ingredients or add-ons without deleting them until you save. When adding to a meal, unchecking every ingredient or add-on adds the product as one simple product.",
-              "For a product with add-ons, first choose the main product from My products or enter it by hand, then add the add-ons; changing the main product can be cancelled, the list shows all your products, and the product name stays as you typed it.",
-              "Each product type now has one description, shown the same way when creating or editing a product and when adding it to a meal; the recipe dish has a new icon.",
+              "For a product with add-ons, first choose the main product from My products or enter it by hand, then add the add-ons; changing the main product can be cancelled, the main product can be removed with the trash button, the list shows all your products, and the product name stays as you typed it; a product with add-ons cannot be saved without a main product.",
+              "Each product type now has one description, shown in the same highlighted block when creating or editing a product and when adding it to a meal; the recipe dish has a new icon.",
               "Adding a product to a meal now opens the same window everywhere, with the meal and day already chosen; when editing a meal entry with add-ons or ingredients, its type can be changed and the entry is recounted.",
               "Improved minor interface details in the product window.",
             ],
@@ -6360,8 +6363,8 @@
               "У вікні продукту додатки можна вмикати й вимикати галочкою; у підсумках продукту й у «Моїх продуктах» враховуються лише позначені додатки.",
               "У вікні продукту страва за рецептом показує підсумок на 100 г, тарілка — підсумок введених грамів, а продукт із додатками — окремо основний продукт, додатки й загальний підсумок.",
               "Новий продукт створюється як «Простий продукт», який можна вибрати як будь-який інший тип; перемикання на нього ховає інгредієнти чи додатки, не видаляючи їх до збереження. Під час додавання в прийом їжі, якщо зняти галочки з усіх складників чи додатків, продукт додається як один простий продукт.",
-              "Для продукту з додатками спочатку вибирається основний продукт із «Моїх продуктів» або вводиться вручну, а потім додаються додатки; зміну основного продукту можна скасувати, у списку показано всі твої продукти, а введена назва продукту не змінюється.",
-              "Кожен тип продукту тепер має один опис, однаковий під час створення чи редагування продукту й додавання його в прийом їжі; страва за рецептом має нову іконку.",
+              "Для продукту з додатками спочатку вибирається основний продукт із «Моїх продуктів» або вводиться вручну, а потім додаються додатки; зміну основного продукту можна скасувати, основний продукт можна прибрати кнопкою кошика, у списку показано всі твої продукти, а введена назва продукту не змінюється; продукт із додатками не можна зберегти без основного продукту.",
+              "Кожен тип продукту тепер має один опис, показаний в однаковому виділеному блоці під час створення чи редагування продукту й додавання його в прийом їжі; страва за рецептом має нову іконку.",
               "Додавання продукту в прийом їжі тепер відкриває однакове вікно звідусіль, з уже вибраними прийомом їжі й днем; під час редагування запису з додатками чи інгредієнтами можна змінити його тип, і запис перераховується.",
               "Покращено дрібні деталі інтерфейсу у вікні продукту.",
             ],
@@ -8385,6 +8388,9 @@
             next === "plate",
           );
           editingCompanions = [];
+          // The main product now lives only in the ingredients, so removing it
+          // there does not bring it back on the next type switch.
+          clearProductMain();
         } else {
           // The product being edited is never its own add-on.
           let notSelf = (x) => (x && x.id !== editingProductId ? x : null),
@@ -8419,6 +8425,12 @@
         updateCompositeSummary();
         renderProductCompanions();
         calcSnapshot();
+      }
+      function clearProductMain() {
+        editorMainValue = "";
+        productMainSet = false;
+        productMainChanging = false;
+        CALC_IDS.forEach((id, i) => ($("#" + id).value = i ? "" : 100));
       }
       // The main product of an add-on product: its own name, else the product name.
       function editorMainName() {
@@ -9161,6 +9173,12 @@
         productMainSet = false;
         productMainChanging = true;
         renderProductComposition();
+      };
+      $("#product-main-remove").onclick = () => {
+        clearProductMain();
+        renderProductComposition();
+        renderProductCompanions();
+        calcSnapshot();
       };
       $("#product-main-cancel").onclick = () => {
         productMainSet = true;
@@ -12466,7 +12484,10 @@
           return toast(t("badNumber"));
         // The chosen type decides which lists are saved; a list the type does not use
         // is cleared only after the user confirmed it when switching the type.
-        if (productType === "addons" && !productMainSet)
+        if (
+          productType === "addons" &&
+          (!productMainSet || (!editorMainValue.trim() && !productMainFilled()))
+        )
           return toast(t("mainProductNeeded"));
         let keepAddons = productTypeHasAddons(productType),
           savedCompanions = keepAddons ? editingCompanions : [];
