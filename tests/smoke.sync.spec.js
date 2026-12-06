@@ -668,9 +668,9 @@ test.describe('Smoke: product sharing', () => {
     await bob.page.click('#inbox-open');
     await bob.page.click('[data-share-accept]');
     await expect.poll(async () => (await readStore(bob.page)).products.map((item) => item.kcal).sort((a, b) => a - b)).toEqual([90, 150]);
-    await expect.poll(async () => (await readStore(bob.page)).products.map((item) => item.name).sort()).toEqual(['Oats', 'Oats copy']);
+    await expect.poll(async () => (await readStore(bob.page)).products.map((item) => item.name).sort()).toEqual(['Oats', 'Oats (copy)']);
     const history = (await readStore(bob.page)).productHistory.filter((entry) => entry.action === 'created');
-    expect(history.map((entry) => entry.name).sort()).toEqual(['Oats', 'Oats copy']);
+    expect(history.map((entry) => entry.name).sort()).toEqual(['Oats', 'Oats (copy)']);
     expect(backend.tables.product_shares).toHaveLength(0);
     await bob.context.close();
   });

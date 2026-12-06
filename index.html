@@ -6326,6 +6326,7 @@
               "Switching a product with add-ons to a plate or a recipe dish no longer loses its main product.",
               "A main product removed from the ingredients no longer comes back when the product type is switched.",
               "A recipe or plate no longer keeps old values of an ingredient after that product is edited in My products.",
+              "A recipe or plate received from a friend now also saves its ingredients to My products; an ingredient or product whose name is already taken is saved with \"(copy)\" added.",
             ],
             uk: [
               "Імпорт резервної копії тепер зберігає інгредієнти страв, додатки, позначки перевірки та склад записів.",
@@ -6334,6 +6335,7 @@
               "Зміна типу продукту з додатками на тарілку чи страву за рецептом більше не губить основний продукт.",
               "Основний продукт, видалений з інгредієнтів, більше не повертається під час зміни типу продукту.",
               "Страва за рецептом і тарілка більше не тримають старі дані інгредієнта після редагування цього продукту в «Моїх продуктах».",
+              "Страва за рецептом чи тарілка від друга тепер зберігає й свої інгредієнти в «Мої продукти»; інгредієнт або продукт із уже зайнятою назвою зберігається з позначкою «(копія)».",
             ],
           },
           improved: {
@@ -16126,6 +16128,22 @@
           carbs: bounded(Math.round(tot.carbs * 10) / 10),
         };
       }
+      // An ingredient saved in My products goes with that product's own amount and
+      // values, so the friend can save it the same way.
+      function sharedComponentBase(c, p) {
+        let src = ingredientSavedProduct(c, p.id);
+        if (!src || !(+src.grams > 0)) return {};
+        return {
+          base: {
+            grams: bounded(src.grams),
+            kcal: bounded(src.kcal),
+            protein: bounded(src.protein),
+            fat: bounded(src.fat),
+            carbs: bounded(src.carbs),
+            verified: src.verified === true,
+          },
+        };
+      }
       function sharedProductPayload(p) {
         return {
           name: String(p.name || "")
@@ -16144,6 +16162,7 @@
             carbs: c.carbs,
             enabled: c.enabled !== false,
             ...(c.plate ? { plate: true } : {}),
+            ...sharedComponentBase(c, p),
           })),
           note: typeof p.note === "string" ? p.note.trim().slice(0, 2000) : "",
         };
@@ -16240,6 +16259,100 @@
       function bounded(v) {
         return Math.max(0, Math.min(10000, Number(v) || 0));
       }
+      // "Name", then "Name (copy)", "Name (copy 2)"... for a received product
+      // whose name is already taken.
+      function sharedCopyName(value, pool) {
+        let base = String(value || "")
+            .trim()
+            .slice(0, 120),
+          taken = (n) => pool.some((x) => x && prodKey(x.name) === prodKey(n));
+        if (!taken(base)) return base;
+        for (let n = 1; ; n++) {
+          let suffix = ` (${t("copySuffix")}${n > 1 ? " " + n : ""})`,
+            name =
+              base.slice(0, Math.max(1, 120 - suffix.length)).trimEnd() + suffix;
+          if (!taken(name)) return name;
+        }
+      }
+      function sharedBaseName(name) {
+        let word = String(t("copySuffix")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return String(name || "").replace(
+          new RegExp(`\\s*\\(${word}(?: \\d+)?\\)$`, "i"),
+          "",
+        );
+      }
+      function sharedSameValues(a, b) {
+        let ag = +a.grams > 0 ? +a.grams : 100,
+          bg = +b.grams > 0 ? +b.grams : 100;
+        return ["kcal", "protein", "fat", "carbs"].every(
+          (k) => Math.abs(((+a[k] || 0) / ag - (+b[k] || 0) / bg) * 100) < 0.05,
+        );
+      }
+      // A saved product of the friend's that already is this one: the same name
+      // (or its received copy) with the same values.
+      function sharedExistingProduct(name, values, pool) {
+        let key = prodKey(name);
+        return pool.find(
+          (x) =>
+            x &&
+            (prodKey(x.name) === key || prodKey(sharedBaseName(x.name)) === key) &&
+            sharedSameValues(x, values),
+        );
+      }
+      // Ingredients of a received recipe or plate are saved to My products too,
+      // unless the same product is already there; the recipe keeps the values sent.
+      function sharedComponentItems(share, item) {
+        let raw = new Map(
+            (Array.isArray(share.components) ? share.components : [])
+              .filter((c) => c && typeof c.id === "string")
+              .map((c) => [c.id, c]),
+          ),
+          created = [],
+          used = new Set(),
+          ownKey = prodKey(String(share.name || "").trim());
+        item.components = item.components.map((c) => {
+          // The product's own part stays inside the product, under its name.
+          if (prodKey(c.name) === ownKey) return { ...c, name: item.name };
+          let b = raw.get(c.id)?.base,
+            src =
+              b && typeof b === "object" && +b.grams > 0
+                ? {
+                    grams: bounded(b.grams),
+                    kcal: bounded(b.kcal),
+                    protein: bounded(b.protein),
+                    fat: bounded(b.fat),
+                    carbs: bounded(b.carbs),
+                  }
+                : {
+                    grams: bounded(c.grams) || 100,
+                    kcal: bounded(c.kcal),
+                    protein: bounded(c.protein),
+                    fat: bounded(c.fat),
+                    carbs: bounded(c.carbs),
+                  },
+            pool = state.products.concat([item], created),
+            target = sharedExistingProduct(c.name, src, pool);
+          if (!target || target === item) {
+            target = {
+              id: crypto.randomUUID(),
+              name: sharedCopyName(c.name, pool),
+              ...src,
+              verified: !!(b && b.verified === true),
+              note: "",
+              companions: [],
+              components: [],
+            };
+            created.push(target);
+          }
+          let next = { ...c, name: target.name };
+          if (!used.has(target.id)) {
+            used.add(target.id);
+            next.id = target.id;
+          }
+          return next;
+        });
+        return created;
+      }
       function sharedAddonItems(share, item) {
         let snaps = catalogAddonMap(share),
           addonItems = [];
@@ -16248,21 +16361,13 @@
         for (let c of sanitizeCompanionList(share.companions)) {
           let snap = snaps.get(c.id);
           if (!snap) continue;
-          let pool = state.products.concat(addonItems),
-            target = pool.find(
-              (x) =>
-                prodKey(x.name) === prodKey(snap.name) &&
-                ["grams", "kcal", "protein", "fat", "carbs"].every(
-                  (k) => Math.abs((+x[k] || 0) - snap[k]) < 0.001,
-                ),
-            );
-          if (!target) {
+          let pool = state.products.concat([item], addonItems),
+            target = sharedExistingProduct(snap.name, snap, pool);
+          if (!target || target === item) {
             target = {
               ...snap,
               id: crypto.randomUUID(),
-              name: pool.some((x) => prodKey(x.name) === prodKey(snap.name))
-                ? `${snap.name} (${t("copySuffix")})`
-                : snap.name,
+              name: sharedCopyName(snap.name, pool),
               verified: false,
               note: "",
               companions: [],
@@ -16316,7 +16421,7 @@
         try {
           let item = {
             id: crypto.randomUUID(),
-            name: safeName,
+            name: sharedCopyName(safeName, state.products),
             grams: bounded(share.grams),
             kcal: bounded(share.kcal),
             protein: bounded(share.protein),
@@ -16329,7 +16434,9 @@
             components: sanitizeComponentList(share.components),
             companions: [],
           };
-          let addonItems = sharedAddonItems(share, item);
+          let addonItems = sharedAddonItems(share, item).concat(
+            sharedComponentItems(share, item),
+          );
           let pre = await sb
             .from("product_shares")
             .select("id")
