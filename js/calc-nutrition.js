@@ -409,28 +409,66 @@ function calcPlateTotals(components) {
 // --- Product kind ---
 // One place that tells how a saved product is counted:
 // simple - own nutrition only; addons - main product plus fixed add-ons;
-// dish - recipe ingredients shared by portion; plate - ingredients counted as entered;
-// mixed - both ingredient and add-on lists are present.
+// dish - recipe ingredients shared by portion; plate - ingredients counted as entered.
+// Ingredients decide the kind; add-ons of an older record that also has ingredients
+// are folded into the recipe by foldAddonsIntoRecipe.
 function productKind(product) {
   let list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []),
       comps = list(product && product.components),
       addons = list(product && product.companions);
-  if (comps.length && addons.length) return 'mixed';
   if (comps.length) return isPlateComponents(comps) ? 'plate' : 'dish';
   if (addons.length) return 'addons';
   return 'simple';
 }
 
 function productKindHasComponents(kind) {
-  return kind === 'dish' || kind === 'plate' || kind === 'mixed';
+  return kind === 'dish' || kind === 'plate';
 }
 
 function productKindHasCompanions(kind) {
-  return kind === 'addons' || kind === 'mixed';
+  return kind === 'addons';
 }
 
 function productKindIsCompositeDish(kind) {
   return kind === 'dish' || kind === 'plate';
+}
+
+// --- Legacy migration ---
+// Older versions allowed one product to hold both recipe ingredients and add-ons.
+// That combination no longer exists: every enabled add-on becomes an ordinary
+// ingredient of the recipe (same grams, nutrition scaled to those grams) and the
+// product totals are recomputed. Returns the same object when nothing applies, or
+// null when an add-on product cannot be found yet (the data is kept untouched).
+function foldAddonsIntoRecipe(product, lookup) {
+  if (!product || !Array.isArray(product.components) || !product.components.length) return product;
+  if (!Array.isArray(product.companions) || !product.companions.length) return product;
+  let plate = isPlateComponents(product.components),
+      folded = [];
+  for (let c of product.companions) {
+    if (!c || typeof c.id !== 'string') continue;
+    if (c.on === false) continue;
+    let src = lookup && lookup(c.id);
+    if (!src) return null;
+    let grams = +c.grams > 0 ? +c.grams : +src.grams > 0 ? +src.grams : 100,
+        n = scaleNutrients(src, +src.grams > 0 ? +src.grams : 100, grams);
+    if (product.components.some(x => x && x.id === c.id) || folded.some(x => x.id === c.id)) continue;
+    folded.push({
+      id: c.id, name: src.name, grams: n.grams, kcal: n.kcal,
+      protein: n.protein, fat: n.fat, carbs: n.carbs, enabled: true,
+      ...(plate ? { plate: true } : {})
+    });
+  }
+  let components = [...product.components, ...folded],
+      sum = components.filter(x => x.enabled !== false).reduce((s, x) => ({
+        grams: s.grams + (+x.grams || 0), kcal: s.kcal + (+x.kcal || 0),
+        protein: s.protein + (+x.protein || 0), fat: s.fat + (+x.fat || 0),
+        carbs: s.carbs + (+x.carbs || 0)
+      }), { grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 }),
+      next = { ...product, components,
+        grams: roundToTenth(sum.grams), kcal: Math.round(sum.kcal),
+        protein: roundToTenth(sum.protein), fat: roundToTenth(sum.fat), carbs: roundToTenth(sum.carbs) };
+  delete next.companions;
+  return next;
 }
 
 // --- One entry calculation for every product kind ---
@@ -539,44 +577,14 @@ function calcProductEntry(product, options) {
     let built = buildPlateComponents(comps);
     return { kind, portions: 1, ...calcPlateTotals(built), components: built };
   }
-  let per = compositeDishBaseGrams({ grams: p.grams, components: comps });
-  if (kind === 'dish' || kind === 'plate') {
-    let portions = entryPortions(opts, per, 0),
-        grams = entryGrams(opts, per, portions);
-    return {
-      kind,
-      portions,
-      ...calcCompositeNutrients(comps, grams),
-      components: scaleCompositeComponents(comps, grams)
-    };
-  }
-  // mixed: recipe part grows with the portions, add-ons stay fixed
-  let addons = productEntryAddonItems(p.companions, opts.overrides, opts.lookup),
-      fixedItems = addons.filter(c => c.enabled),
-      fixed = fixedItems.reduce((s, c) => s + c.grams, 0),
-      portions = entryPortions(opts, per, fixed),
-      recipeGrams = roundToTenth(per * portions),
-      recipe = calcCompositeNutrients(comps, recipeGrams),
-      extra = calcEntryComponentTotals(fixedItems, 1),
-      total = roundEntryTotals({
-        grams: recipe.grams + extra.grams,
-        kcal: recipe.kcal + extra.kcal,
-        protein: recipe.protein + extra.protein,
-        fat: recipe.fat + extra.fat,
-        carbs: recipe.carbs + extra.carbs
-      });
+  let per = compositeDishBaseGrams({ grams: p.grams, components: comps }),
+      portions = entryPortions(opts, per, 0),
+      grams = entryGrams(opts, per, portions);
   return {
     kind,
     portions,
-    ...total,
-    components: [
-      ...scaleCompositeComponents(comps, recipeGrams),
-      ...buildEntryComponentsForSave(addons, 1).map(c => {
-        let copy = { ...c };
-        delete copy.portion;
-        return copy;
-      })
-    ]
+    ...calcCompositeNutrients(comps, grams),
+    components: scaleCompositeComponents(comps, grams)
   };
 }
 
@@ -646,6 +654,7 @@ if (typeof window !== 'undefined') {
   window.productKindHasComponents = productKindHasComponents;
   window.productKindHasCompanions = productKindHasCompanions;
   window.productKindIsCompositeDish = productKindIsCompositeDish;
+  window.foldAddonsIntoRecipe = foldAddonsIntoRecipe;
   window.calcProductEntry = calcProductEntry;
   window.scaleNutrients = scaleNutrients;
   window.scaleComponentGrams = scaleComponentGrams;
@@ -681,6 +690,7 @@ if (typeof module !== 'undefined' && module.exports) {
     productKindHasComponents,
     productKindHasCompanions,
     productKindIsCompositeDish,
+    foldAddonsIntoRecipe,
     calcProductEntry,
     scaleNutrients,
     scaleComponentGrams,

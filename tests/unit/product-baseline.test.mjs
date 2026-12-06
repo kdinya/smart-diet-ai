@@ -130,14 +130,14 @@ test('baseline: plate counts every enabled ingredient exactly as entered', () =>
   });
 });
 
-// --- Mixed: recipe part plus fixed add-ons (both stored lists already exist) ---
+// --- Older record with both lists: counted as a dish, add-ons stay in the data ---
 
-test('baseline: recipe part and fixed add-on add up independently', () => {
-  const mixed = products['p-mixed'];
-  const recipe = calc.calcCompositeNutrients(mixed.components, mixed.grams * 1.5);
+test('baseline: recipe part and stored add-on keep their own numbers', () => {
+  const legacy = products['p-legacy-both'];
+  const recipe = calc.calcCompositeNutrients(legacy.components, legacy.grams * 1.5);
   assert.deepEqual(recipe, { grams: 375, kcal: 434, protein: 18.8, fat: 12.8, carbs: 59.1 });
   const honey = calc.calcCompanionTotals({ grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 },
-    mixed.companions.map((c) => ({ ...c, item: products[c.id] })));
+    legacy.companions.map((c) => ({ ...c, item: products[c.id] })));
   assert.deepEqual(honey, { grams: 10, kcal: 30, protein: 0, fat: 0, carbs: 8.2 });
 });
 
@@ -186,7 +186,7 @@ test('baseline: entry components keep base, portion, reference grams and plate f
   }
 });
 
-test('baseline: cloud product row keeps both add-ons and ingredients of a mixed product', async () => {
+test('baseline: cloud product row keeps both add-ons and ingredients of an older record', async () => {
   const sync = (await import('../../js/sync.js')).default;
   const prev = {
     a: globalThis.sanitizeCompanionList,
@@ -197,11 +197,11 @@ test('baseline: cloud product row keeps both add-ons and ingredients of a mixed 
   globalThis.sanitizeComponentList = sanitizeComponentList;
   globalThis.sanitizeEntryComponents = sanitizeEntryComponents;
   try {
-    const mixed = products['p-mixed'];
-    const row = JSON.parse(JSON.stringify(sync.cloudProductRow(mixed, 'u1')));
-    assert.deepEqual(row.companions, mixed.companions);
+    const legacy = products['p-legacy-both'];
+    const row = JSON.parse(JSON.stringify(sync.cloudProductRow(legacy, 'u1')));
+    assert.deepEqual(row.companions, legacy.companions);
     assert.deepEqual(row.components.map((c) => [c.id, c.grams, c.kcal, c.enabled]),
-      mixed.components.map((c) => [c.id, c.grams, c.kcal, c.enabled]));
+      legacy.components.map((c) => [c.id, c.grams, c.kcal, c.enabled]));
 
     const plateRow = JSON.parse(JSON.stringify(sync.cloudProductRow(products['p-plate'], 'u1')));
     assert.ok(plateRow.components.every((c) => c.plate === true));
@@ -280,9 +280,11 @@ test('calcProductEntry: plate matches the baseline and ignores portions', () => 
   }
 });
 
-test('calcProductEntry: mixed product adds the recipe part and the fixed add-on', () => {
-  near(calc.calcProductEntry(products['p-mixed'], { portions: 1.5, lookup }),
-    { grams: 385, kcal: 464, protein: 18.8, fat: 12.8, carbs: 67.3 }, 'mixed 1.5');
+test('calcProductEntry: an older record with ingredients and add-ons counts only the dish', () => {
+  const got = calc.calcProductEntry(products['p-legacy-both'], { portions: 1.5, lookup });
+  assert.equal(got.kind, 'dish');
+  near(got, { grams: 375, kcal: 434, protein: 18.8, fat: 12.8, carbs: 59.1 }, 'legacy 1.5');
+  assert.ok(got.components.every((c) => c.id !== 'p-honey'));
 });
 
 test('calcProductEntry does not change the products it reads', () => {
@@ -292,4 +294,21 @@ test('calcProductEntry does not change the products it reads', () => {
     calc.calcProductEntry(p, { totalGrams: 123, lookup });
   }
   assert.deepEqual(fixtures, before);
+});
+
+test('baseline: add-ons of a legacy recipe become ordinary ingredients', () => {
+  const legacy = products['p-legacy-both'];
+  assert.ok(legacy, 'legacy fixture present');
+  const folded = calc.foldAddonsIntoRecipe(legacy, (id) => products[id] || null);
+  assert.equal(folded.companions, undefined);
+  assert.deepEqual(folded.components.map((c) => [c.id, c.grams]),
+    [['i-oats', 50], ['i-milk', 200], ['p-honey', 10]]);
+  assert.deepEqual([folded.grams, folded.kcal, folded.protein, folded.fat, folded.carbs],
+    [260, 319, 12.5, 8.5, 47.6]);
+  assert.equal(calc.productKind(folded), 'dish');
+  assert.equal(calc.foldAddonsIntoRecipe(legacy, () => null), null);
+  const off = { ...legacy, companions: [{ id: 'p-honey', grams: 10, on: false }] };
+  assert.deepEqual(calc.foldAddonsIntoRecipe(off, (id) => products[id] || null).components.map((c) => c.id), ['i-oats', 'i-milk']);
+  const plain = products['p-salad'];
+  assert.equal(calc.foldAddonsIntoRecipe(plain, () => null), plain);
 });

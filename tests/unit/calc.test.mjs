@@ -599,13 +599,14 @@ test('productKind handles empty, missing and malformed lists', () => {
   assert.equal(calc.productKind({ companions: [{ id: 'a', grams: 10 }] }), 'addons');
   assert.equal(calc.productKind({ components: [{ id: 'a', grams: 10 }] }), 'dish');
   assert.equal(calc.productKind({ components: [{ id: 'a', grams: 10, plate: true }] }), 'plate');
-  assert.equal(calc.productKind({ components: [{ id: 'a', grams: 10, plate: true }], companions: [{ id: 'b', grams: 5 }] }), 'mixed');
+  assert.equal(calc.productKind({ components: [{ id: 'a', grams: 10, plate: true }], companions: [{ id: 'b', grams: 5 }] }), 'plate');
+  assert.equal(calc.productKind({ components: [{ id: 'a', grams: 10 }], companions: [{ id: 'b', grams: 5 }] }), 'dish');
 });
 
-test('product kind groups keep the current dish, add-on and mixed rules', () => {
-  const kinds = ['simple', 'addons', 'dish', 'plate', 'mixed'];
-  assert.deepEqual(kinds.filter(calc.productKindHasComponents), ['dish', 'plate', 'mixed']);
-  assert.deepEqual(kinds.filter(calc.productKindHasCompanions), ['addons', 'mixed']);
+test('product kind groups keep the dish and add-on rules', () => {
+  const kinds = ['simple', 'addons', 'dish', 'plate'];
+  assert.deepEqual(kinds.filter(calc.productKindHasComponents), ['dish', 'plate']);
+  assert.deepEqual(kinds.filter(calc.productKindHasCompanions), ['addons']);
   assert.deepEqual(kinds.filter(calc.productKindIsCompositeDish), ['dish', 'plate']);
 });
 

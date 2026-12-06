@@ -15,6 +15,10 @@
     };
   }
 
+  function hasComponents(p) {
+    return Array.isArray(p && p.components) && p.components.some((c) => c && typeof c === "object");
+  }
+
   function catalogAddonMap(p) {
     const map = new Map();
     (Array.isArray(p && p.companions) ? p.companions : []).forEach((c) => {
@@ -81,8 +85,9 @@
       carbs: +p.carbs || 0,
       verified: Boolean(p.verified),
       note: typeof p.note === "string" ? p.note.trim().slice(0, 2000) : "",
+      // A product with ingredients is a dish; add-ons are shared only for add-on products.
       companions: buildCatalogCompanions(
-        p.companions || existingCompanions || [],
+        hasComponents(p) ? [] : p.companions || existingCompanions || [],
         catalogAddonSnap,
         typeof state !== 'undefined' ? state.products : []
       ),
@@ -123,7 +128,7 @@
       ? sanitizeCompanionList
       : (arr) => (Array.isArray(arr) ? arr.filter((x) => x && typeof x.id === 'string') : []);
 
-    for (const c of sanitize(cp.companions)) {
+    for (const c of hasComponents(cp) ? [] : sanitize(cp.companions)) {
       const snap = snaps.get(c.id);
       if (!snap) continue;
       let target = pool.find(
