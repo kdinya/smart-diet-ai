@@ -1439,7 +1439,7 @@ test.describe('Smoke: food entry choice modal', () => {
     await expect(manualBtn).toContainText('Add manually');
   });
 
-  test('choose from products opens product picker, populates form, and allows back navigation', async ({ page }) => {
+  test('choose from products opens the same add window as + in My products, for this meal', async ({ page }) => {
     const products = [
       { id: 'p-buckwheat', name: 'Гречка відварена', grams: 150, kcal: 180, protein: 6, fat: 2, carbs: 36 }
     ];
@@ -1449,26 +1449,19 @@ test.describe('Smoke: food entry choice modal', () => {
     await page.locator('#diary-meals [data-action="add-food"][data-meal="lunch"]').click();
     await expect(page.locator('#modal')).toHaveClass(/open/);
 
-    // Click pick from products
     await page.locator('#pick-product').click();
     await expect(page.locator('#pick-modal')).toHaveClass(/open/);
     await page.locator('#pick-body [data-pick-product="p-buckwheat"]').click();
 
-    // Now food-fields should be visible and filled
-    await expect(page.locator('#food-fields')).toBeVisible();
-    await expect(page.locator('#pick-product')).toBeHidden();
-    await expect(page.locator('#food-add-manual')).toBeHidden();
-    await expect(page.locator('#food-back-choices')).toBeVisible();
-    await expect(page.locator('#food-name')).toHaveValue('Гречка відварена');
-    await expect(page.locator('#product-calc-search')).toBeHidden();
-    await expect(page.locator('#product-import-clipboard')).toBeHidden();
-
-    // Click back to choices
-    await page.locator('#food-back-choices').click();
-    await expect(page.locator('#food-fields')).toBeHidden();
-    await expect(page.locator('#pick-product')).toBeVisible();
-    await expect(page.locator('#food-add-manual')).toBeVisible();
-    await expect(page.locator('#food-back-choices')).toBeHidden();
+    // The meal window gives way to the add window with the meal already chosen.
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#pick-meal-pane')).toBeVisible();
+    await expect(page.locator('#pick-title')).toContainText('Гречка відварена');
+    await expect(page.locator('#pick-meals .btn:not(.secondary)')).toHaveText(/Обід/);
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.meal, f.grams, f.kcal]))).toEqual([
+      ['Гречка відварена', 'lunch', 150, 180],
+    ]);
   });
 
   test('manual entry opens form without calorie search or clipboard, and shows option to save to products', async ({ page }) => {
