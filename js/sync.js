@@ -56,7 +56,9 @@
         : { note: "" }),
       ...(Array.isArray(x.companions)
         ? { companions: sanitizeCompanions(x.companions) }
-        : {}),
+        : Array.isArray(x.components) && x.components.length
+          ? { companions: [] }
+          : {}),
       ...(Array.isArray(x.components)
         ? { components: sanitizeComponents(x.components) }
         : {}),

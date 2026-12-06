@@ -834,7 +834,7 @@ test.describe('Smoke: composite dish editor ingredients', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   });
 
-  test('an older product with both ingredients and add-ons is shown as a dish and keeps its add-ons in the data', async ({ page }) => {
+  test('an older product with both ingredients and add-ons is shown as a dish whose add-ons became ingredients', async ({ page }) => {
     const LEGACY = '67676767-6767-4676-8676-676767676767';
     const legacy = { id: LEGACY, name: 'Bowl with sauce', grams: 200, kcal: 410, protein: 32, fat: 5, carbs: 50, components: [{ id: PITA, name: 'Pita', grams: 100, kcal: 250, protein: 8, fat: 1, carbs: 50 }, { id: CHICKEN, name: 'Chicken', grams: 100, kcal: 160, protein: 24, fat: 4, carbs: 0 }], companions: [{ id: MILK, grams: 50, on: true }] };
     await openApp(page, { prefs: { ...BASE_PREFS, botMode: 'button', lang: 'en' }, products: [legacy, pita, chicken, milk], foods: [], weights: [] });
@@ -855,7 +855,7 @@ test.describe('Smoke: composite dish editor ingredients', () => {
     await expect.poll(() => page.evaluate((id) => {
       const p = state.products.find((x) => x.id === id);
       return p ? { companions: p.companions, components: p.components.map((c) => c.id) } : null;
-    }, LEGACY)).toEqual({ companions: [{ id: MILK, grams: 50, on: true }], components: [PITA, CHICKEN] });
+    }, LEGACY)).toEqual({ companions: undefined, components: [PITA, CHICKEN, MILK] });
   });
 
   test.describe('plate mode', () => {

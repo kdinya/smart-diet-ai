@@ -295,3 +295,20 @@ test('calcProductEntry does not change the products it reads', () => {
   }
   assert.deepEqual(fixtures, before);
 });
+
+test('baseline: add-ons of a legacy recipe become ordinary ingredients', () => {
+  const legacy = products['p-legacy-both'];
+  assert.ok(legacy, 'legacy fixture present');
+  const folded = calc.foldAddonsIntoRecipe(legacy, (id) => products[id] || null);
+  assert.equal(folded.companions, undefined);
+  assert.deepEqual(folded.components.map((c) => [c.id, c.grams]),
+    [['i-oats', 50], ['i-milk', 200], ['p-honey', 10]]);
+  assert.deepEqual([folded.grams, folded.kcal, folded.protein, folded.fat, folded.carbs],
+    [260, 319, 12.5, 8.5, 47.6]);
+  assert.equal(calc.productKind(folded), 'dish');
+  assert.equal(calc.foldAddonsIntoRecipe(legacy, () => null), null);
+  const off = { ...legacy, companions: [{ id: 'p-honey', grams: 10, on: false }] };
+  assert.deepEqual(calc.foldAddonsIntoRecipe(off, (id) => products[id] || null).components.map((c) => c.id), ['i-oats', 'i-milk']);
+  const plain = products['p-salad'];
+  assert.equal(calc.foldAddonsIntoRecipe(plain, () => null), plain);
+});

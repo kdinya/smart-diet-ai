@@ -910,7 +910,7 @@ test.describe('Smoke: dish ingredients sync', () => {
   });
 });
 
-test.describe('Smoke: an older dish record keeps its stored add-ons', () => {
+test.describe('Smoke: an older dish record with add-ons is migrated', () => {
   const MILK = { id: '33333333-3333-4333-8333-333333333333', name: 'Milk', grams: 100, kcal: 60, protein: 3, fat: 3.2, carbs: 4.7, updatedAt: 1 };
   const LEGACY = {
     id: '44444444-4444-4444-8444-444444444444',
@@ -949,11 +949,15 @@ test.describe('Smoke: an older dish record keeps its stored add-ons', () => {
     components: (p?.components || []).map((c) => [c.id, c.grams, c.enabled !== false]),
     companions: (p?.companions || []).map((c) => [c.id, c.grams, c.on !== false]),
   });
-  const expected = lists(LEGACY);
+  // Older records that store add-ons next to ingredients are migrated: enabled add-ons become ingredients.
+  const expected = {
+    components: [['oats-1', 50, true], ['banana-1', 100, false], [MILK.id, 100, true]],
+    companions: [],
+  };
   const mine = async (page) => (await readStore(page)).products.find((p) => p.id === LEGACY.id);
   const cloud = (backend) => backend.tables.products.find((p) => p.id === LEGACY.id);
 
-  test('editing, sync and backup import keep components and add-ons', async ({ page }) => {
+  test('an older record is migrated once and then syncs, edits and imports as an ordinary dish', async ({ page }) => {
     await autoConfirm(page, true);
     const backend = createBackend();
     await mockSupabase(page, backend);
@@ -985,7 +989,7 @@ test.describe('Smoke: an older dish record keeps its stored add-ons', () => {
     expect(backend.tables.food_entries.find((f) => f.name === ENTRY.name)?.components?.length).toBe(2);
   });
 
-  test('backup import links add-ons to products whose id had to change', async ({ page }) => {
+  test('backup import folds enabled add-ons into the recipe and drops disabled ones', async ({ page }) => {
     await autoConfirm(page, true);
     await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [] });
     await openView(page, 'settings');
@@ -998,7 +1002,7 @@ test.describe('Smoke: an older dish record keeps its stored add-ons', () => {
     const milk = store.products.find((p) => p.name === 'Milk');
     const legacy = store.products.find((p) => p.id === LEGACY.id);
     expect(milk.id).not.toBe('legacy-milk');
-    expect(legacy.companions).toEqual([{ id: milk.id, grams: 100, on: false }]);
-    expect(lists(legacy).components).toEqual(expected.components);
+    expect(legacy.companions).toBeUndefined();
+    expect(lists(legacy).components).toEqual(expected.components.slice(0, 2));
   });
 });

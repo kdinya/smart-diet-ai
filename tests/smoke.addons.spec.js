@@ -177,7 +177,7 @@ test.describe('Smoke: product add-ons', () => {
     await expect(page.locator('#pick-entry-total')).toBeHidden();
   });
 
-  test('an older dish record that also stores add-ons is added as a dish by grams without the add-ons', async ({ page }) => {
+  test('an older dish record that also stores add-ons gets them as ordinary ingredients and is added by grams', async ({ page }) => {
     const honey = { id: 'p-honey', name: 'Honey', grams: 100, kcal: 304, protein: 0.3, fat: 0, carbs: 82 };
     const porridge = {
       id: 'p-porridge', name: 'Porridge with honey', grams: 250, kcal: 289, protein: 12.5, fat: 8.5, carbs: 39.4,
@@ -195,10 +195,14 @@ test.describe('Smoke: product add-ons', () => {
     await expect(page.locator('#pick-companions-field')).toBeHidden();
     await expect(page.locator('#pick-portions-field')).toBeHidden();
     await expect(page.locator('#pick-grams')).toBeVisible();
-    await expect(page.locator('#pick-kcal')).toHaveValue('289');
+    await expect(page.locator('#pick-grams')).toHaveValue('260');
+    await expect(page.locator('#pick-kcal')).toHaveValue('319');
     await page.click('#pick-add');
-    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.kcal]))).toEqual([['Porridge with honey', 289]]);
-    expect(await page.evaluate(() => state.products.find((p) => p.id === 'p-porridge').companions)).toEqual([{ id: 'p-honey', grams: 10, on: true }]);
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.kcal]))).toEqual([['Porridge with honey', 319]]);
+    expect(await page.evaluate(() => {
+      const p = state.products.find((x) => x.id === 'p-porridge');
+      return [p.companions, p.components.map((c) => [c.id, c.grams])];
+    })).toEqual([undefined, [['i-oats', 50], ['i-milk', 200], ['p-honey', 10]]]);
   });
 
   test('a recipe dish saved without numbers is counted from its ingredients and follows the eaten grams', async ({ page }) => {
@@ -1160,19 +1164,11 @@ test.describe('Smoke: single meal add window', () => {
     await expect(page.locator('#pick-plate-mode, #pick-total-mode')).toHaveCount(0);
     await expect(page.locator('#pick-portions-field')).toBeHidden();
     await expect(page.locator('#pick-companions-field')).toBeHidden();
+    await expect(page.locator('#pick-grams')).toHaveValue('250');
     await page.click('#pick-add');
-    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.grams, f.kcal]))).toEqual([[200, 380]]);
-
-    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Bowl')));
-    await page.locator('#pick-components-list [data-companion-toggle="' + RICE + '"]').click();
-    await page.locator('#pick-components-list [data-component-grams="' + RICE + '"]').fill('200');
-    await expect(page.locator('#pick-grams')).toHaveValue('200');
-    await expect(page.locator('#pick-kcal')).toHaveValue('340');
-    await page.click('#pick-add');
-    await expect.poll(() => page.evaluate(() => state.foods.length)).toBe(2);
-    expect(await page.evaluate(() => [state.foods[1].grams, state.foods[1].kcal])).toEqual([200, 340]);
-    expect(await page.evaluate(() => state.products[0].components.map((c) => c.grams))).toEqual([100, 100]);
-    expect(await page.evaluate(() => state.products[0].companions)).toEqual([{ id: MILK, grams: 50 }]);
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.grams, f.kcal]))).toEqual([[250, 412]]);
+    expect(await page.evaluate(() => state.products[0].companions)).toBeUndefined();
+    expect(await page.evaluate(() => state.products[0].components.map((c) => [c.id, c.grams]))).toEqual([[RICE, 100], [BEEF, 100], [MILK, 50]]);
   });
 
   test('the add window fits portions and grams at 360px in Ukrainian', async ({ page }) => {
