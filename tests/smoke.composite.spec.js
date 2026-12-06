@@ -81,11 +81,12 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
       const p = state.products.find((x) => x.name === 'Shawarma');
       return p ? { grams: p.grams, kcal: p.kcal, protein: p.protein, fat: p.fat, carbs: p.carbs, count: p.components.length } : null;
     })).toEqual({
-      grams: 200,
-      kcal: 410,
-      protein: 32,
-      fat: 5,
-      carbs: 50,
+      // A recipe dish is saved per 100 g: 410 kcal in 200 g of dish.
+      grams: 100,
+      kcal: 205,
+      protein: 16,
+      fat: 2.5,
+      carbs: 25,
       count: 2,
     });
   });
@@ -111,7 +112,7 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     await expect.poll(() => page.evaluate((id) => {
       const product = state.products.find((item) => item.id === id);
       return { grams: product.grams, kcal: product.kcal, protein: product.protein, fat: product.fat, carbs: product.carbs, selected: product.components.filter((item) => item.enabled !== false).map((item) => item.name) };
-    }, dish.id)).toEqual({ grams: 60, kcal: 30, protein: 3, fat: 2, carbs: 4, selected: ['Sour cream'] });
+    }, dish.id)).toEqual({ grams: 100, kcal: 50, protein: 5, fat: 3.3, carbs: 6.7, selected: ['Sour cream'] });
 
     await page.reload();
     await openView(page, 'products');
@@ -124,6 +125,8 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     await expect(page.locator('#pick-components-list [data-component-toggle]')).toHaveCount(2);
     await expect(page.locator(`#pick-components-list [data-component-toggle="${CHICKEN}"]`)).not.toBeChecked();
     await expect(page.locator(`#pick-components-list [data-component-toggle="${SAUCE}"]`)).toBeChecked();
+    // Eaten amount of the selected part: the 60 g of sour cream.
+    await page.fill('#pick-grams', '60');
     await page.click('#pick-add');
     await expect.poll(() => page.evaluate((name) => {
       const food = state.foods.find((item) => item.name === name);
@@ -284,8 +287,8 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
       const p = state.products.find((x) => x.id === '55555555-5555-4555-8555-555555555555');
       return p ? { grams: p.grams, kcal: p.kcal } : null;
     })).toEqual({
-      grams: 300,
-      kcal: 660,
+      grams: 100,
+      kcal: 220,
     });
   });
 

@@ -553,12 +553,21 @@ test.describe('Smoke: single product editor', () => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: all, foods: [], weights: [] });
     for (const product of [apple, bread, salad, plate, legacyBowl]) {
       const before = await snapshot(page, product.id);
+      const recipe = before.components?.length && !before.components.some((c) => c.plate === true);
+      // A recipe dish is saved per 100 g; its ingredients stay the same and it counts the same.
+      const expected = recipe ? { ...before, ...(await page.evaluate((c) => dishProductTotals(c), before.components)) } : before;
+      const eatenBefore = recipe ? await page.evaluate((p) => calcProductEntry(p, { totalGrams: 250 }).kcal, before) : null;
       await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), product.id);
       await expect(page.locator('#modal')).toHaveClass(/open/);
       await expect(page.locator('#composite-modal')).toHaveCount(0);
       await page.click('#food-save');
       await expect(page.locator('#modal')).not.toHaveClass(/open/);
-      expect(await snapshot(page, product.id), product.name).toEqual(before);
+      const after = await snapshot(page, product.id);
+      expect(after, product.name).toEqual(expected);
+      if (recipe) {
+        expect(after.grams, product.name).toBe(100);
+        expect(await page.evaluate((p) => calcProductEntry(p, { totalGrams: 250 }).kcal, after), product.name).toBe(eatenBefore);
+      }
     }
   });
 
@@ -568,7 +577,7 @@ test.describe('Smoke: single product editor', () => {
     const type = page.locator('#product-type');
 
     await open(apple.id);
-    await expect(type).toHaveValue('addons');
+    await expect(type).toHaveValue('');
     await expect(page.locator('#product-composition-dish')).toBeHidden();
     await expect(page.locator('#product-companions-list .companion-row')).toHaveCount(0);
     await expect(page.locator('#food-kcal')).toBeVisible();
