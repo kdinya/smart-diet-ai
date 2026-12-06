@@ -1360,4 +1360,95 @@ test.describe('Smoke: ingredient totals in the product editor', () => {
     await page.evaluate(() => openProductModal(state.products[0]));
     await expect(page.locator('#composite-summary')).toContainText('Разом зі складових на 100 г:');
   });
+  test('only the product\'s own ingredient has an edit button that opens the ingredient editor', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    const YOG = '77777777-7777-4777-8777-777777777777';
+    const yogurt = { id: YOG, name: 'Yogurt', grams: 100, kcal: 60, protein: 4, fat: 2, carbs: 6 };
+    const curd = { id: 'own-curd', name: 'Curd', grams: 250, kcal: 210, protein: 22, fat: 7, carbs: 12, components: [
+      { id: 'own-part', name: 'Curd test', grams: 150, kcal: 150, protein: 18, fat: 5, carbs: 6, plate: true },
+      { id: YOG, name: 'Yogurt', grams: 100, kcal: 60, protein: 4, fat: 2, carbs: 6, plate: true },
+    ] };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [curd, yogurt], foods: [], weights: [] });
+    await page.evaluate(() => openProductModal(state.products.find((p) => p.id === 'own-curd')));
+    const own = page.locator('#composite-ingredients-list [data-ingredient-id="own-part"]');
+    const yog = page.locator(`#composite-ingredients-list [data-ingredient-id="${YOG}"]`);
+    await own.locator('[data-companion-toggle]').click();
+    await yog.locator('[data-companion-toggle]').click();
+    await expect(yog.locator('[data-composite-ingredient-edit]')).toHaveCount(0);
+    const edit = own.locator('[data-composite-ingredient-edit="own-part"]');
+    await expect(edit).toBeVisible();
+    const [editBox, removeBox, cardBox] = await Promise.all([
+      edit.boundingBox(),
+      own.locator('[data-composite-ingredient-remove]').boundingBox(),
+      own.boundingBox(),
+    ]);
+    expect(editBox.x + editBox.width).toBeLessThanOrEqual(removeBox.x + 0.5);
+    expect(Math.abs(editBox.y - removeBox.y)).toBeLessThanOrEqual(1);
+    expect(editBox.x).toBeGreaterThanOrEqual(cardBox.x);
+    expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5);
+    await edit.click();
+    await expect(page.locator('#modal-title')).toHaveText('Edit ingredient');
+    await expect(page.locator('#food-name')).toHaveValue('Curd test');
+    await page.fill('#food-name', 'Curd');
+    await page.fill('#food-kcal', '180');
+    await page.click('#food-save');
+    await expect(page.locator('#modal-title')).not.toHaveText('Edit ingredient');
+    await expect(own).toContainText('Curd');
+    await expect(own.locator('[data-ingredient-macros]')).toContainText('180');
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    await expect.poll(() => page.evaluate(() => {
+      const p = state.products.find((x) => x.id === 'own-curd');
+      return [p.components[0].name, p.components[0].kcal, p.components[0].plate, p.kcal, p.components.length];
+    })).toEqual(['Curd', 180, true, 240, 2]);
+  });
+
+  test('the product\'s own ingredient follows the product name when it is renamed', async ({ page }) => {
+    const YOG = '77777777-7777-4777-8777-777777777777';
+    const yogurt = { id: YOG, name: 'Yogurt', grams: 100, kcal: 60, protein: 4, fat: 2, carbs: 6 };
+    const curd = { id: 'own-curd', name: 'Curd test', grams: 250, kcal: 210, protein: 22, fat: 7, carbs: 12, components: [
+      { id: 'own-part', name: 'Curd test', grams: 150, kcal: 150, protein: 18, fat: 5, carbs: 6, plate: true },
+      { id: YOG, name: 'Yogurt', grams: 100, kcal: 60, protein: 4, fat: 2, carbs: 6, plate: true },
+    ] };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [curd, yogurt], foods: [], weights: [] });
+    await page.evaluate(() => openProductModal(state.products.find((p) => p.id === 'own-curd')));
+    await page.fill('#food-name', 'Curd');
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    await expect.poll(() => page.evaluate(() => state.products.find((x) => x.id === 'own-curd').components.map((c) => c.name)))
+      .toEqual(['Curd', 'Yogurt']);
+  });
+
+  test('editing a saved product updates the recipes and plates that use it, but not meal entries', async ({ page }) => {
+    const YOG = '77777777-7777-4777-8777-777777777777';
+    const yogurt = { id: YOG, name: 'Yogurt', grams: 100, kcal: 60, protein: 4, fat: 2, carbs: 6 };
+    const soup = { id: 'p-soup', name: 'Soup', grams: 100, kcal: 60, protein: 4, fat: 2, carbs: 6, components: [
+      { id: 'c-yog', name: 'yogurt', grams: 200, kcal: 120, protein: 8, fat: 4, carbs: 12 },
+    ] };
+    const plate = { id: 'p-plate', name: 'Plate', grams: 150, kcal: 90, protein: 6, fat: 3, carbs: 9, components: [
+      { id: YOG, name: 'Yogurt', grams: 50, kcal: 30, protein: 2, fat: 1, carbs: 3, plate: true },
+      { id: 'p-soup', name: 'Soup', grams: 100, kcal: 60, protein: 4, fat: 2, carbs: 6, plate: true },
+    ] };
+    const other = { id: 'p-other', name: 'Other', grams: 100, kcal: 50, protein: 1, fat: 1, carbs: 1, components: [
+      { id: 'c-x', name: 'Apple', grams: 100, kcal: 50, protein: 1, fat: 1, carbs: 1 },
+    ] };
+    const food = { id: 'f-1', date: new Date().toISOString().slice(0, 10), meal: 'breakfast', name: 'Plate', grams: 150, kcal: 90, protein: 6, fat: 3, carbs: 9,
+      components: [{ id: YOG, name: 'Yogurt', grams: 50, kcal: 30, protein: 2, fat: 1, carbs: 3, plate: true }] };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [yogurt, soup, plate, other], foods: [food], weights: [] });
+    await page.evaluate(() => openProductModal(state.products.find((p) => p.name === 'Yogurt')));
+    await page.fill('#food-name', 'Greek yogurt');
+    await page.uncheck('#food-auto');
+    await page.fill('#food-kcal', '80');
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    await expect.poll(() => page.evaluate(() => {
+      const by = (id) => state.products.find((x) => x.id === id);
+      const s = by('p-soup'), pl = by('p-plate');
+      return [s.components[0].name, s.components[0].kcal, s.kcal, pl.components[0].name, pl.components[0].kcal, pl.components[1].kcal, pl.kcal];
+    })).toEqual(['Greek yogurt', 160, 80, 'Greek yogurt', 40, 80, 120]);
+    expect(await page.evaluate(() => [state.products.find((x) => x.id === 'p-other').components[0].kcal, state.foods[0].kcal, state.foods[0].components[0].kcal, state.foods[0].components[0].name]))
+      .toEqual([50, 90, 30, 'Yogurt']);
+    const stored = await readStore(page);
+    expect(stored.products.find((x) => x.id === 'p-plate').kcal).toBe(120);
+  });
 });

@@ -628,6 +628,9 @@ button {
 .companion-controls.is-single.has-remove {
   grid-template-columns: minmax(0, 1fr) 28px;
 }
+.companion-controls.is-single.has-remove.has-edit {
+  grid-template-columns: minmax(0, 1fr) 28px 28px;
+}
 /* Narrow phones: the name, role, arrow, fields and delete icon stay inside the card
    without moving anything up or down. */
 .companion-top > .composition-role {
@@ -646,6 +649,7 @@ button {
   min-width: 0;
   max-width: 100%;
 }
+.companion-controls.has-remove > .companion-edit,
 .companion-controls.has-remove > .companion-remove {
   width: 28px;
   height: 28px;
