@@ -162,7 +162,7 @@ test.describe('Smoke: product add-ons', () => {
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Coffee')));
     await expect(page.locator('#pick-part-caption')).toHaveText('Coffee, without add-ons');
     await expect(page.locator('#pick-part-caption .main-product-name')).toHaveText('Coffee');
-    const total = page.locator('#pick-entry-total [data-pick-entry-total]');
+    const total = page.locator('#pick-companions-summary [data-addons-breakdown] [data-row="total"]');
     await expect(total).toContainText('Total');
     await expect(total.locator('strong')).toHaveText('34');
     await expect(page.locator('#pick-kcal')).toHaveValue('2');
@@ -176,11 +176,52 @@ test.describe('Smoke: product add-ons', () => {
     await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.name, f.kcal]))).toEqual([['Coffee', 36]]);
   });
 
+  test('a product with add-ons shows one main / add-ons / total block in the editor, the add window and the entry editor at 360px', async ({ page }) => {
+    const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 50 }] };
+    await page.setViewportSize({ width: 360, height: 780 });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: [coffee, milk], foods: [], weights: [] });
+    const check = async (root, main, add, total) => {
+      const box = page.locator(`${root} [data-addons-breakdown]`);
+      await expect(box).toHaveCount(1);
+      await expect(box.locator('.companion-summary-row')).toHaveCount(3);
+      await expect(box.locator('[data-row="main"]')).toContainText(main);
+      await expect(box.locator('[data-row="addons"]')).toContainText(add);
+      await expect(box.locator('[data-row="total"]')).toContainText(total);
+      expect(await box.evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; })).toBe(true);
+    };
+    await page.evaluate(() => openProductModal(state.products.find((p) => p.name === 'Coffee')));
+    await check('#product-companions-summary', 'Coffee: 2 ккал', 'Додатки: 32 ккал · 50 г', 'Всього: 34 ккал · 150 г');
+    await page.click('#modal-close');
+    await page.evaluate(() => { openProductModal(null); });
+    await chooseProductType(page, 'addons');
+    await page.fill('#food-name', 'New coffee');
+    await page.evaluate((id) => { $('#food-grams').value = '100'; $('#food-kcal').value = '2'; editingCompanions = [{ id, grams: 50, on: true }]; renderProductCompanions(); }, MILK);
+    await check('#product-companions-summary', 'New coffee', 'Додатки: 32 ккал', 'Всього: 34 ккал');
+    await page.click('#modal-close');
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Coffee')));
+    await check('#pick-companions-field', 'Coffee: 2 ккал · 100 г', 'Додатки: 32 ккал · 50 г', 'Всього: 34 ккал · 150 г');
+    await expect(page.locator('#pick-companions-summary')).toBeVisible();
+    expect(await page.evaluate(() => { const b = document.querySelector('#pick-companions-summary').getBoundingClientRect(), l = document.querySelector('#pick-companions-list').getBoundingClientRect(); return b.bottom <= l.top + 1; })).toBe(true);
+    await page.evaluate(() => setPickPortions(2));
+    await check('#pick-companions-field', 'Coffee: 4 ккал · 200 г', 'Додатки: 32 ккал', 'Всього: 36 ккал · 250 г');
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.length)).toBe(1);
+    await openView(page, 'diary');
+    const entry = page.locator('#diary-meals .meal-item[data-food-id]').first();
+    await entry.locator('[data-toggle-food]').click();
+    await entry.locator('[data-edit-food]').click();
+    await check('#food-components-list', 'Coffee: 4 ккал · 200 г', 'Додатки: 32 ккал · 50 г', 'Всього: 36 ккал · 250 г');
+    await expect(page.locator('#food-components-list [data-food-total]')).toHaveCount(0);
+    await expect(page.locator('#food-components-list .food-main-card')).toHaveCount(0);
+    await page.locator(`#food-components-list input[data-component-toggle="${MILK}"]`).uncheck();
+    await check('#food-components-list', 'Coffee: 4 ккал', 'Додатки: 0 ккал', 'Всього: 4 ккал · 200 г');
+  });
+
   test('the add window shows no add-on total for a simple product', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [milk], foods: [], weights: [] });
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Milk')));
     await expect(page.locator('#pick-part-caption')).toBeHidden();
-    await expect(page.locator('#pick-entry-total')).toBeHidden();
+    await expect(page.locator('#pick-companions-summary [data-addons-breakdown]')).toBeHidden();
   });
 
   test('an older dish record that also stores add-ons gets them as ordinary ingredients and is added by grams', async ({ page }) => {
@@ -197,7 +238,7 @@ test.describe('Smoke: product add-ons', () => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: [porridge, honey], foods: [], weights: [] });
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.id === 'p-porridge')));
     await expect(page.locator('#pick-part-caption')).toBeHidden();
-    await expect(page.locator('#pick-entry-total')).toBeHidden();
+    await expect(page.locator('#pick-companions-summary [data-addons-breakdown]')).toBeHidden();
     await expect(page.locator('#pick-companions-field')).toBeHidden();
     await expect(page.locator('#pick-portions-field')).toBeHidden();
     await expect(page.locator('#pick-grams')).toBeVisible();
@@ -513,7 +554,7 @@ test.describe('Smoke: product add-ons', () => {
     const milkInput = page.locator(`#food-components-list [data-component-grams="${MILK}"]`);
     await expect(milkInput).toHaveValue('50');
     await expect(page.locator('#food-portions')).toHaveValue('2');
-    await expect(page.locator('#food-components-list [data-food-main]')).toContainText('200 g');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="main"]')).toContainText('200 g');
     await milkInput.fill('100');
     await expect(page.locator('#food-grams')).toHaveValue('300');
     await page.click('#food-save');
@@ -538,7 +579,7 @@ test.describe('Smoke: product add-ons', () => {
     await expect(card).toHaveClass(/collapsed/);
     await expect(card.locator('.companion-nutrition')).toContainText('32 kcal');
     await expect(page.locator(`#food-components-list [data-component-grams="${MILK}"]`)).toBeHidden();
-    await expect(page.locator('#food-components-list [data-food-main]')).toBeVisible();
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="main"]')).toBeVisible();
     await card.locator('[data-companion-toggle]').click();
     await expect(card).not.toHaveClass(/collapsed/);
     await expect(page.locator(`#food-components-list [data-component-grams="${MILK}"]`)).toBeVisible();
@@ -597,7 +638,7 @@ test.describe('Smoke: product add-ons', () => {
     await entry.locator('[data-edit-food]').click();
     await expandAddons(page);
 
-    const main = page.locator('#food-components-list [data-food-main]');
+    const main = page.locator('#food-components-list [data-addons-breakdown] [data-row="main"]');
     await expect(main).toContainText('200 g');
     await expect(main).toContainText('4 kcal');
     const portions = page.locator(`#food-components-list [data-component-portions="${MILK}"]`);
@@ -607,7 +648,7 @@ test.describe('Smoke: product add-ons', () => {
     await expect(grams).toHaveValue('100');
     await expect(page.locator('#food-grams')).toHaveValue('300');
     await expect(page.locator('#food-kcal')).toHaveValue('68');
-    await expect(page.locator('#food-components-list [data-food-total]')).toContainText('68');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('68');
     await grams.fill('150');
     await expect(portions).toHaveValue('1.5');
     await expect(page.locator('#food-grams')).toHaveValue('350');
@@ -1201,7 +1242,7 @@ test.describe('Smoke: single meal add window', () => {
     await page.locator('#pick-companions-list input[data-companion-grams="' + MILK + '"]').fill('100');
     await expect(page.locator('#pick-portions')).toHaveValue('3');
     await expect(page.locator('#pick-grams')).toHaveValue('300');
-    await expect(page.locator('#pick-entry-total [data-pick-entry-total] strong')).toHaveText('70');
+    await expect(page.locator('#pick-companions-summary [data-row="total"] strong')).toHaveText('70');
     await page.click('#pick-add');
     await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.grams, f.portions]))).toEqual([[400, 3]]);
     expect(await page.evaluate(() => state.foods[0].components.map((c) => [c.id, c.grams]))).toEqual([['__base__', 300], [MILK, 100]]);
@@ -1272,7 +1313,7 @@ test.describe('Smoke: add-ons breakdown in the product editor', () => {
     const box = page.locator('#product-companions-summary [data-addons-breakdown]');
     await expect(box.locator('[data-row="main"]')).toContainText('Coffee: 5 kcal · 100 g · P 0.3 · F 0 · C 1 g');
     await expect(box.locator('[data-row="main"] .main-product-name')).toHaveText('Coffee');
-    await expect(box.locator('[data-row="addons"]')).toContainText('Add-ons total: 64 kcal · 100 g · P 3.3 · F 3.6 · C 4.8 g');
+    await expect(box.locator('[data-row="addons"]')).toContainText('Add-ons: 64 kcal · 100 g · P 3.3 · F 3.6 · C 4.8 g');
     await expect(box.locator('[data-row="total"]')).toContainText('Total: 69 kcal · 200 g · P 3.6 · F 3.6 · C 5.8 g');
 
     await page.fill('#food-grams', '150');
@@ -1280,7 +1321,7 @@ test.describe('Smoke: add-ons breakdown in the product editor', () => {
     await expect(box.locator('[data-row="total"]')).toContainText('250 g');
 
     await page.locator(`input[data-companion-on="${MILK}"]`).uncheck();
-    await expect(box.locator('[data-row="addons"]')).toContainText('Add-ons total: 0 kcal');
+    await expect(box.locator('[data-row="addons"]')).toContainText('Add-ons: 0 kcal');
   });
 
   test('add-on cards keep the arrow and the delete icon inside the card at 360px', async ({ page }) => {
@@ -1374,6 +1415,12 @@ test.describe('Smoke: main product name', () => {
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Mayo' }).click();
     await page.click('#product-main-change');
+    await expect(page.locator('#confirm-message')).toContainText('Змінити основний продукт «Буряк з майонезом»?');
+    await page.click('#confirm-cancel');
+    await expect(page.locator('#product-main-choice')).toBeHidden();
+    await page.click('#product-main-change');
+    await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
+    await page.click('#confirm-ok');
     await expect(page.locator('#product-main-choice')).toBeVisible();
     await page.click('#product-main-manual');
     await page.click('#food-save');
@@ -1433,6 +1480,8 @@ test.describe('Smoke: main product name', () => {
     await expect(page.locator('#food-name')).toHaveValue('');
     await expect(page.locator('#product-main-chosen-name')).toHaveText('Beetroot');
     await page.click('#product-main-change');
+    await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
+    await page.click('#confirm-ok');
     await expect(page.locator('#product-main-cancel')).toBeVisible();
     const fits = await page.evaluate(() => {
       const m = document.querySelector('#modal .modal').getBoundingClientRect(),
@@ -1449,6 +1498,8 @@ test.describe('Smoke: main product name', () => {
     // Editing a product: its own entry and its add-ons are in the list too.
     await page.evaluate(() => openProductModal(state.products.find((p) => p.name === 'Cottage cheese')));
     await page.click('#product-main-change');
+    await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
+    await page.click('#confirm-ok');
     await page.click('#product-main-pick');
     for (const name of ['Cottage cheese', 'Greek yogurt', 'Berry yogurt', 'Beetroot', 'Mayo'])
       await expect(page.locator('#pick-body [data-pick-product]', { hasText: name })).toHaveCount(1);
@@ -1510,6 +1561,13 @@ test.describe('Smoke: main product name', () => {
     });
     expect(fits).toBe(true);
     await remove.click();
+    await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
+    await expect(page.locator('#confirm-message')).toContainText('Remove the main product');
+    await page.click('#confirm-cancel');
+    await expect(page.locator('#product-main-chosen')).toBeVisible();
+    await expect(page.locator('#product-main-choice')).toBeHidden();
+    await remove.click();
+    await page.click('#confirm-ok');
     await expect(page.locator('#product-main-choice')).toBeVisible();
     await expect(page.locator('#product-main-chosen')).toBeHidden();
     await page.click('#food-save');

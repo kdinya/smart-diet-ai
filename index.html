@@ -4796,7 +4796,6 @@
             <div id="pick-companions-summary"></div>
             <div id="pick-companions-list" class="companion-list"></div>
           </div>
-          <div id="pick-entry-total" class="hidden"></div>
           <button
             type="button"
             class="btn"
@@ -6338,7 +6337,7 @@
               "Improved reliability of calculations and saved data for dishes, plates and products with add-ons.",
               "Products, dishes, plates and products with add-ons are now created and edited in one product window; the product type is chosen right under the name and the window shows only the fields that type needs.",
               "When adding to a meal, changing calories, macros, grams or portions recalculates the other fields proportionally; a recipe dish is added by grams and a plate is counted from its ingredients, without extra switches.",
-              "The add-to-meal window for a product with add-ons now labels the main part and shows the total of the whole entry with add-ons.",
+              "A product with add-ons now shows the main part, the add-ons and the whole entry total in one block: in the product window, when adding it to a meal and when editing a meal entry.",
               "The \"dish with add-ons\" product type was removed; add-ons of such older products are moved into the dish ingredients automatically, so nothing is lost.",
               "Each product type in My products has its own icon, and the type hints explain each type with an example.",
               "The scroll-to-top button now appears as soon as you scroll up and hides while you scroll down.",
@@ -6349,13 +6348,14 @@
               "For a product with add-ons, first choose the main product from My products or enter it by hand, then add the add-ons; changing the main product can be cancelled, the main product can be removed with the trash button, the list shows all your products, and the product name stays as you typed it; a product with add-ons cannot be saved without a main product.",
               "Each product type now has one description, shown in the same highlighted block when creating or editing a product and when adding it to a meal; the recipe dish has a new icon.",
               "Adding a product to a meal now opens the same window everywhere, with the meal and day already chosen; when editing a meal entry with add-ons or ingredients, its type can be changed and the entry is recounted.",
+              "Changing or removing the main product of a product with add-ons now asks for confirmation.",
               "Improved minor interface details in the product window.",
             ],
             uk: [
               "Покращено надійність розрахунків і збереження даних страв, тарілок і продуктів із додатками.",
               "Продукти, страви, тарілки й продукти з додатками тепер створюються й редагуються в одному вікні продукту; тип продукту вибирається одразу під назвою, а вікно показує лише потрібні для цього типу поля.",
               "Під час додавання в прийом їжі зміна калорій, БЖВ, грамів чи порцій пропорційно перераховує інші поля; страва за рецептом додається грамами, а тарілка рахується з інгредієнтів, без додаткових перемикачів.",
-              "У вікні додавання продукту з додатками тепер підписано основну частину й показано загальний підсумок запису разом із додатками.",
+              "Продукт із додатками тепер показує основну частину, додатки й загальний підсумок запису одним блоком: у вікні продукту, під час додавання в прийом їжі та під час редагування запису.",
               "Тип продукту «Страва + додатки» прибрано; додатки таких старих продуктів автоматично переносяться в інгредієнти страви, нічого не втрачається.",
               "Кожен тип продукту в «Моїх продуктах» має свою іконку, а підказки до типів пояснюють їх на прикладах.",
               "Кнопка «вгору» тепер з’являється, щойно починаєш гортати сторінку вгору, і ховається, коли гортаєш униз.",
@@ -6366,6 +6366,7 @@
               "Для продукту з додатками спочатку вибирається основний продукт із «Моїх продуктів» або вводиться вручну, а потім додаються додатки; зміну основного продукту можна скасувати, основний продукт можна прибрати кнопкою кошика, у списку показано всі твої продукти, а введена назва продукту не змінюється; продукт із додатками не можна зберегти без основного продукту.",
               "Кожен тип продукту тепер має один опис, показаний в однаковому виділеному блоці під час створення чи редагування продукту й додавання його в прийом їжі; страва за рецептом має нову іконку.",
               "Додавання продукту в прийом їжі тепер відкриває однакове вікно звідусіль, з уже вибраними прийомом їжі й днем; під час редагування запису з додатками чи інгредієнтами можна змінити його тип, і запис перераховується.",
+              "Зміна чи видалення основного продукту в продукті з додатками тепер потребує підтвердження.",
               "Покращено дрібні деталі інтерфейсу у вікні продукту.",
             ],
           },
@@ -8526,6 +8527,10 @@
           });
         return tot;
       }
+      // One block for a product with add-ons: the main part, the add-ons and the whole entry.
+      function addonsBreakdownHtml(mainLabel, main, add, all) {
+        return `<div class="companion-summary companion-breakdown" data-addons-breakdown>${nutritionSummaryRow(mainLabel, main, "main")}${nutritionSummaryRow(t("companionsTotal"), add, "addons")}${nutritionSummaryRow(t("entryTotalLabel"), all, "total")}</div>`;
+      }
       // Product editor: the main product as entered, the add-ons, and both together.
       function productAddonsSummaryHtml(items) {
         if (!items || !items.length) return "";
@@ -8536,7 +8541,7 @@
           main[k] = +$("#" + CALC_IDS[i]).value || 0;
           all[k] = main[k] + add[k];
         });
-        return `<div class="companion-summary companion-breakdown" data-addons-breakdown>${nutritionSummaryRow(mainNameHtml(editorMainName()), main, "main")}${nutritionSummaryRow(t("companionsTotal"), add, "addons")}${nutritionSummaryRow(t("entryTotalLabel"), all, "total")}</div>`;
+        return addonsBreakdownHtml(mainNameHtml(editorMainName()), main, add, all);
       }
       function updateCompanionsSummary(fieldId, items) {
         let el = $(fieldId);
@@ -8546,7 +8551,9 @@
           modalMode === "product" &&
           productType === "addons"
             ? productAddonsSummaryHtml(items)
-            : companionSummaryHtml(items);
+            : fieldId === "#pick-companions-summary" && pickAddonsShown()
+              ? pickAddonsSummaryHtml()
+              : companionSummaryHtml(items);
       }
       function updateCurrentCompanionsSummary(listEl) {
         if (listEl === $("#product-companions-list")) {
@@ -9169,12 +9176,28 @@
         renderProductCompanions();
         $("#food-grams").focus();
       };
-      $("#product-main-change").onclick = () => {
+      $("#product-main-change").onclick = async () => {
+        let name = editorMainName() || t("mainProductLabel");
+        if (
+          !(await askConfirm(
+            t("mainProductChangeConfirm").replace("{name}", name),
+            t("mainProductChange"),
+          ))
+        )
+          return;
         productMainSet = false;
         productMainChanging = true;
         renderProductComposition();
       };
-      $("#product-main-remove").onclick = () => {
+      $("#product-main-remove").onclick = async () => {
+        let name = editorMainName() || t("mainProductLabel");
+        if (
+          !(await askConfirm(
+            t("mainProductRemoveConfirm").replace("{name}", name),
+            t("componentRemove"),
+          ))
+        )
+          return;
         clearProductMain();
         renderProductComposition();
         renderProductCompanions();
@@ -9684,7 +9707,13 @@
         let p = companionProduct(c.id);
         return p && +p.grams > 0 ? +p.grams : 100;
       }
-      function foodMainBlockHtml() {
+      function foodTotalBlockHtml() {
+        let r = (v) => Math.round(v * 10) / 10;
+        return `<div class="companion-summary food-total-card" data-food-total><span class="companion-summary-label">${t(isFoodPlateEntry() ? "plateTotalLabel" : "entryTotalLabel")}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+$("#food-kcal").value || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(+$("#food-grams").value || 0)} ${t("g")} · ${t("proteinShort")} ${r(+$("#food-protein").value || 0)} · ${t("fatShort")} ${r(+$("#food-fat").value || 0)} · ${t("carbsShort")} ${r(+$("#food-carbs").value || 0)} ${t("g")}</span></div>`;
+      }
+      // An edited entry with add-ons: the main part, the enabled add-ons and the
+      // whole entry as it will be saved, in one block.
+      function foodAddonsBlockHtml() {
         let b = foodComponents.find((c) => c.isBase || c.id === "__base__");
         if (!b) return "";
         let n = modalFoodPortions > 0 ? modalFoodPortions : 1,
@@ -9692,21 +9721,36 @@
             ? foodComponentGrams.get(b.id)
             : b.grams,
           f = (+b.grams || 0) > 0 ? g / b.grams : 1,
-          r = (v) => Math.round(v * 10) / 10;
-        return `<div class="component-card food-main-card" data-food-main><span class="companion-name">${mainNameHtml(b.name)}</span><div class="companion-nutrition"><span class="companion-grams">${r(g * n)} ${t("g")}</span> · <span class="companion-kcal"><strong>${Math.round((+b.kcal || 0) * f * n)}</strong> ${t("kcal")}</span> · <span class="companion-macros">${t("proteinShort")} ${r((+b.protein || 0) * f * n)} · ${t("fatShort")} ${r((+b.fat || 0) * f * n)} · ${t("carbsShort")} ${r((+b.carbs || 0) * f * n)} ${t("g")}</span></div></div>`;
-      }
-      function foodTotalBlockHtml() {
-        let r = (v) => Math.round(v * 10) / 10;
-        return `<div class="companion-summary food-total-card" data-food-total><span class="companion-summary-label">${t(isFoodPlateEntry() ? "plateTotalLabel" : "entryTotalLabel")}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+$("#food-kcal").value || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(+$("#food-grams").value || 0)} ${t("g")} · ${t("proteinShort")} ${r(+$("#food-protein").value || 0)} · ${t("fatShort")} ${r(+$("#food-fat").value || 0)} · ${t("carbsShort")} ${r(+$("#food-carbs").value || 0)} ${t("g")}</span></div>`;
+          main = {
+            grams: g * n,
+            kcal: (+b.kcal || 0) * f * n,
+            protein: (+b.protein || 0) * f * n,
+            fat: (+b.fat || 0) * f * n,
+            carbs: (+b.carbs || 0) * f * n,
+          },
+          add = { grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 },
+          all = {
+            grams: +$("#food-grams").value || 0,
+            kcal: +$("#food-kcal").value || 0,
+            protein: +$("#food-protein").value || 0,
+            fat: +$("#food-fat").value || 0,
+            carbs: +$("#food-carbs").value || 0,
+          };
+        foodEatenParts()
+          .filter((c) => !c.isBase && c.enabled)
+          .forEach((c) => {
+            for (let k in add) add[k] += +c[k] || 0;
+          });
+        return addonsBreakdownHtml(mainNameHtml(b.name), main, add, all);
       }
       function refreshFoodMainTotal() {
-        let m = document.querySelector(
-            "#food-components-list [data-food-main]",
+        let box = document.querySelector(
+            "#food-components-list [data-addons-breakdown]",
           ),
           tt = document.querySelector(
             "#food-components-list [data-food-total]",
           );
-        if (m) m.outerHTML = foodMainBlockHtml();
+        if (box) box.outerHTML = foodAddonsBlockHtml();
         if (tt) tt.outerHTML = foodTotalBlockHtml();
       }
       // An edited diary entry with add-ons or ingredients shows how it is counted.
@@ -9898,10 +9942,10 @@
           ? ""
           : `<button type="button" class="btn small secondary" id="food-component-add" style="width:100%;margin-top:8px">${t("addComponent")}</button>`;
         $("#food-components-list").innerHTML =
-          (hasBase ? foodMainBlockHtml() : "") +
+          (hasBase ? foodAddonsBlockHtml() : "") +
           itemsHtml +
           addBtnHtml +
-          (hasBase || isFoodPlateEntry() ? foodTotalBlockHtml() : "");
+          (!hasBase && isFoodPlateEntry() ? foodTotalBlockHtml() : "");
         $("#food-components-list")
           .querySelectorAll("select.companion-select")
           .forEach(enhanceSelect);
@@ -12251,29 +12295,50 @@
           },
         );
       }
+      function pickAddonsShown() {
+        let p = pickProductSource,
+          kind = p && pickMode === "food" ? productKindOf(p) : "simple";
+        return (
+          productKindHasCompanions(kind) &&
+          productCompanions(p).length > 0 &&
+          !pickIsPlate()
+        );
+      }
+      // The main part for the chosen portions, the enabled add-ons and the whole
+      // entry, counted the same way it is saved.
+      function pickAddonsSummaryHtml() {
+        let p = pickProductSource,
+          n = pickN > 0 ? pickN : 1,
+          all = pickCompanionEntry(p, n),
+          main = calcProductEntry(
+            { ...p, components: [], companions: [] },
+            { portions: n, lookup: companionProduct },
+          ),
+          add = {};
+        ["grams", "kcal", "protein", "fat", "carbs"].forEach((k) => {
+          add[k] = Math.max(0, (+all[k] || 0) - (+main[k] || 0));
+        });
+        return addonsBreakdownHtml(
+          mainNameHtml(productMainName(p)),
+          main,
+          add,
+          all,
+        );
+      }
       function syncPickEntryTotal() {
-        let box = $("#pick-entry-total"),
-          caption = $("#pick-part-caption"),
+        let caption = $("#pick-part-caption"),
           p = pickProductSource,
-          kind = p && pickMode === "food" ? productKindOf(p) : "simple",
-          show =
-            productKindHasCompanions(kind) &&
-            productCompanions(p).length > 0 &&
-            !pickIsPlate();
-        if (!box || !caption) return;
+          show = pickAddonsShown();
+        if (!caption) return;
         caption.classList.toggle("hidden", !show);
-        box.classList.toggle("hidden", !show);
-        if (!show) {
-          box.innerHTML = "";
-          return;
-        }
+        if (!show) return;
         caption.innerHTML = t("pickMainPartLabel").replace(
           "{name}",
           mainNameHtml(productMainName(p)),
         );
-        let e = pickCompanionEntry(p, pickN > 0 ? pickN : 1),
-          r = (v) => Math.round((+v || 0) * 10) / 10;
-        box.innerHTML = `<div class="companion-summary food-total-card" data-pick-entry-total><span class="companion-summary-label">${t("entryTotalLabel")}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+e.kcal || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(e.grams)} ${t("g")} · ${t("proteinShort")} ${r(e.protein)} · ${t("fatShort")} ${r(e.fat)} · ${t("carbsShort")} ${r(e.carbs)} ${t("g")}</span></div>`;
+        let box = $("#pick-companions-summary");
+        if (box && !$("#pick-companions-field").classList.contains("hidden"))
+          box.innerHTML = pickAddonsSummaryHtml();
       }
       // Simple product and add-on product: portions and grams of the product itself
       // (add-ons keep their own grams). Recipe dish: only the eaten grams.
