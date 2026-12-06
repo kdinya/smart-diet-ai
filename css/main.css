@@ -294,22 +294,6 @@ button {
   padding-top: 4px;
   border-top: 1px dashed var(--line);
 }
-.composite-ingredient-remove-row {
-  display: flex;
-  justify-content: flex-end;
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
-}
-.composite-ingredient-remove-row .companion-remove {
-  width: 28px;
-  height: 28px;
-  margin: 0;
-  flex: 0 0 28px;
-}
-.composite-ingredient-card.collapsed .composite-ingredient-remove-row {
-  display: none;
-}
 #product-composition {
   margin: 0 0 12px;
   border: 1px solid var(--line);
@@ -606,6 +590,22 @@ button {
 .companion-controls.is-single {
   grid-template-columns: minmax(0, 1fr);
   max-width: 180px;
+}
+/* The delete icon sits in the opened card, to the right of the fields, in its top
+   right corner under the expand button; it is hidden with the fields when collapsed. */
+.companion-controls.has-remove {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 28px;
+  align-items: start;
+  max-width: none;
+}
+.companion-controls.is-single.has-remove {
+  grid-template-columns: minmax(0, 1fr) 28px;
+}
+.companion-controls.has-remove > .companion-remove {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  justify-self: end;
 }
 .companion-row:not(.collapsed) .companion-toggle .product-chevron,
 .component-card:not(.collapsed) .companion-toggle .product-chevron {
@@ -6838,7 +6838,4 @@ body.dialog-open .scroll-to-top-btn {
 }
 .product-is-composite.product-type-plate {
   color: #0284c7;
-}
-.product-is-composite.product-type-mixed {
-  color: #7c3aed;
 }

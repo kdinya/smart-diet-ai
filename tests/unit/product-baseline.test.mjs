@@ -130,10 +130,10 @@ test('baseline: plate counts every enabled ingredient exactly as entered', () =>
   });
 });
 
-// --- Mixed: recipe part plus fixed add-ons (both stored lists already exist) ---
+// --- Older record with both lists: counted as a dish, add-ons stay in the data ---
 
-test('baseline: recipe part and fixed add-on add up independently', () => {
-  const mixed = products['p-mixed'];
+test('baseline: recipe part and stored add-on keep their own numbers', () => {
+  const mixed = products['p-legacy-both'];
   const recipe = calc.calcCompositeNutrients(mixed.components, mixed.grams * 1.5);
   assert.deepEqual(recipe, { grams: 375, kcal: 434, protein: 18.8, fat: 12.8, carbs: 59.1 });
   const honey = calc.calcCompanionTotals({ grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 },
@@ -186,7 +186,7 @@ test('baseline: entry components keep base, portion, reference grams and plate f
   }
 });
 
-test('baseline: cloud product row keeps both add-ons and ingredients of a mixed product', async () => {
+test('baseline: cloud product row keeps both add-ons and ingredients of an older record', async () => {
   const sync = (await import('../../js/sync.js')).default;
   const prev = {
     a: globalThis.sanitizeCompanionList,
@@ -197,7 +197,7 @@ test('baseline: cloud product row keeps both add-ons and ingredients of a mixed 
   globalThis.sanitizeComponentList = sanitizeComponentList;
   globalThis.sanitizeEntryComponents = sanitizeEntryComponents;
   try {
-    const mixed = products['p-mixed'];
+    const mixed = products['p-legacy-both'];
     const row = JSON.parse(JSON.stringify(sync.cloudProductRow(mixed, 'u1')));
     assert.deepEqual(row.companions, mixed.companions);
     assert.deepEqual(row.components.map((c) => [c.id, c.grams, c.kcal, c.enabled]),
@@ -280,9 +280,11 @@ test('calcProductEntry: plate matches the baseline and ignores portions', () => 
   }
 });
 
-test('calcProductEntry: mixed product adds the recipe part and the fixed add-on', () => {
-  near(calc.calcProductEntry(products['p-mixed'], { portions: 1.5, lookup }),
-    { grams: 385, kcal: 464, protein: 18.8, fat: 12.8, carbs: 67.3 }, 'mixed 1.5');
+test('calcProductEntry: an older record with ingredients and add-ons counts only the dish', () => {
+  const got = calc.calcProductEntry(products['p-legacy-both'], { portions: 1.5, lookup });
+  assert.equal(got.kind, 'dish');
+  near(got, { grams: 375, kcal: 434, protein: 18.8, fat: 12.8, carbs: 59.1 }, 'legacy 1.5');
+  assert.ok(got.components.every((c) => c.id !== 'p-honey'));
 });
 
 test('calcProductEntry does not change the products it reads', () => {

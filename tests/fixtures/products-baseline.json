@@ -85,8 +85,9 @@
       ]
     },
     {
-      "id": "p-mixed",
-      "kind": "mixed",
+      "id": "p-legacy-both",
+      "kind": "dish",
+      "note": "Older record with both ingredients and add-ons: counted as a dish, add-ons kept in the data",
       "name": "Porridge with honey",
       "grams": 250,
       "kcal": 0,
