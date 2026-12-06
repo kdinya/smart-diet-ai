@@ -4,20 +4,21 @@ const MILK = '22222222-2222-4222-8222-222222222222';
 const COFFEE = '11111111-1111-4111-8111-111111111111';
 const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 3.6, carbs: 4.8 };
 
-  test('a composite dish is added by portions or by its total weight and keeps proportional scaling', async ({ page }) => {
+  test('a recipe dish is added by the eaten grams and keeps proportional scaling', async ({ page }) => {
     const soup = { id: '44444444-4444-4444-8444-444444444444', name: 'Soup', grams: 200, kcal: 100, protein: 5, fat: 3, carbs: 10, components: [{ id: MILK, grams: 100 }, { id: COFFEE, grams: 100 }] };
     const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0 };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [soup, milk, coffee], foods: [], weights: [] });
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Soup')));
     await expect(page.locator('#pick-components-field .companion-portion-note')).toContainText('whole dish (bowl)');
-    await expect(page.locator('#pick-portions').locator('xpath=ancestor::div[contains(@class,"field")][1]')).toBeVisible();
-    await expect(page.locator('#pick-grams')).toBeHidden();
-    await expect(page.locator('#pick-total-label')).toBeVisible();
-    await expect(page.locator('#pick-plate-mode')).not.toBeChecked();
-    await page.check('#pick-total-mode');
-    await expect(page.locator('#pick-grams-label')).toHaveText('Total weight, g');
+    await expect(page.locator('#pick-portions-field')).toBeHidden();
+    await expect(page.locator('#pick-grams')).toBeVisible();
+    await expect(page.locator('#pick-grams')).toHaveValue('200');
+    await expect(page.locator('#pick-total-mode, #pick-plate-mode')).toHaveCount(0);
+    await expect(page.locator('#pick-kcal')).toHaveValue('66');
+    await page.fill('#pick-kcal', '33');
+    await expect(page.locator('#pick-grams')).toHaveValue('100');
     await page.fill('#pick-grams', '400');
-    await expect(page.locator('#pick-portions')).toHaveValue('2');
+    await expect(page.locator('#pick-kcal')).toHaveValue('132');
     await page.click('#pick-add');
     await expect.poll(() => page.evaluate(() => state.foods[0]?.grams)).toBe(400);
     expect(await page.evaluate(() => state.foods[0].components.map((c) => c.grams))).toEqual([200, 200]);
@@ -503,7 +504,7 @@ test.describe('Smoke: composite dish display and ingredient editing', () => {
     await expect(page.locator('#food-components-list [data-component-item]')).toHaveCount(2);
 
     await expect(page.locator('#portion-field')).toBeHidden();
-    await expect(page.locator('#food-plate-mode')).not.toBeChecked();
+    await expect(page.locator('#food-plate-mode')).toHaveCount(0);
     await page.locator('[data-companion-toggle="c-oats"]').click();
     await page.locator('[data-companion-toggle="c-milk"]').click();
     await expect(page.locator('#food-components-list [data-component-grams="c-oats"]')).toHaveValue('120');
@@ -736,7 +737,6 @@ test.describe('Smoke: composite portion normalization', () => {
     }];
     await openApp(page, { prefs: BASE_PREFS, products, foods: [], weights: [] });
     await page.evaluate(() => openMealPicker(state.products[0]));
-    await page.check('#pick-total-mode');
     await page.fill('#pick-grams', '210');
     await page.click('#pick-add');
     let stored = await readStore(page);
@@ -834,19 +834,22 @@ test.describe('Smoke: composite dish editor ingredients', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   });
 
-  test('editing a product with both ingredients and add-ons keeps its add-ons', async ({ page }) => {
+  test('an older product with both ingredients and add-ons is shown as a dish and keeps its add-ons in the data', async ({ page }) => {
     const MIXED = '67676767-6767-4676-8676-676767676767';
     const mixed = { id: MIXED, name: 'Bowl with sauce', grams: 200, kcal: 410, protein: 32, fat: 5, carbs: 50, components: [{ id: PITA, name: 'Pita', grams: 100, kcal: 250, protein: 8, fat: 1, carbs: 50 }, { id: CHICKEN, name: 'Chicken', grams: 100, kcal: 160, protein: 24, fat: 4, carbs: 0 }], companions: [{ id: MILK, grams: 50, on: true }] };
     await openApp(page, { prefs: { ...BASE_PREFS, botMode: 'button', lang: 'en' }, products: [mixed, pita, chicken, milk], foods: [], weights: [] });
-    expect(await page.evaluate((id) => productKindOf(state.products.find((p) => p.id === id)), MIXED)).toBe('mixed');
+    expect(await page.evaluate((id) => productKindOf(state.products.find((p) => p.id === id)), MIXED)).toBe('dish');
     await openView(page, 'products');
     const item = page.locator(`#products-list .product-item[data-product-id="${MIXED}"]`);
     await expect(item.locator('.product-is-composite')).toHaveCount(1);
-    await expect(item.locator('.product-has-companions')).toHaveCount(1);
+    await expect(item.locator('.product-has-companions')).toHaveCount(0);
+    await expect(item.locator('[data-toggle-addons]')).toHaveCount(0);
     await item.locator('.product-toggle-main').first().click();
     await item.locator('[data-more-product]').click();
     await item.locator('[data-edit-product]').click();
     await expect(page.locator('#modal')).toHaveClass(/open/);
+    await expect(page.locator('#product-type')).toHaveValue('dish');
+    await expect(page.locator('#product-companions-field')).toBeHidden();
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
     await expect.poll(() => page.evaluate((id) => {
@@ -895,8 +898,9 @@ test.describe('Smoke: composite dish editor ingredients', () => {
     test('a plate is added with exact ingredient grams, no portions and no proportional scaling', async ({ page }) => {
       await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [plateDish(true)], foods: [], weights: [] });
       await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Lunch plate')));
-      await expect(page.locator('#pick-plate-mode')).toBeChecked();
+      await expect(page.locator('#pick-plate-mode, #pick-total-mode')).toHaveCount(0);
       await expect(page.locator('#pick-grams')).toBeHidden();
+      await expect(page.locator('#pick-portions-field')).toBeHidden();
       await expect(page.locator('#pick-kcal')).toBeHidden();
       await expect(page.locator('#pick-components-note')).toContainText('exactly in the grams you entered');
       await expect(page.locator('[data-pick-plate-total]')).toContainText('510');
@@ -913,22 +917,13 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       expect(await page.evaluate(() => state.products[0].components.map((c) => c.grams))).toEqual([200, 100]);
     });
 
-    test('a recipe dish can be added by calories and switched to a plate in the meal picker', async ({ page }) => {
+    test('a recipe dish can be added by calories and its ingredients follow the eaten grams', async ({ page }) => {
       await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [plateDish(false)], foods: [], weights: [] });
       await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Lunch plate')));
-      await expect(page.locator('#pick-plate-mode')).not.toBeChecked();
+      await expect(page.locator('#pick-plate-mode')).toHaveCount(0);
+      await expect(page.locator('#pick-portions-field')).toBeHidden();
       await page.fill('#pick-kcal', '255');
       await expect(page.locator('#pick-grams')).toHaveValue('150');
-      await page.locator('#pick-plate-mode').check();
-      await expect(page.locator('#pick-grams')).toBeHidden();
-      await expect(page.locator('[data-pick-plate-total]')).toContainText('510');
-      await page.locator('#pick-plate-mode').uncheck();
-      await expect(page.locator('#pick-grams')).toBeHidden();
-      await expect(page.locator('#pick-grams')).toHaveValue('300');
-      await expect(page.locator('#pick-portions')).toHaveValue('1');
-      await page.check('#pick-total-mode');
-      await expect(page.locator('#pick-grams')).toBeVisible();
-      await page.fill('#pick-grams', '150');
       await page.click('#pick-add');
       await expect.poll(() => page.evaluate(() => state.foods[0]?.grams)).toBe(150);
       expect(await page.evaluate(() => state.foods[0].components.map((c) => [c.grams, 'plate' in c]))).toEqual([[100, false], [50, false]]);
@@ -950,7 +945,7 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await expect(page.locator('#diary-meals .meal-item')).toHaveCount(1);
       await page.locator('#diary-meals [data-edit-food]').click();
       await expect(page.locator('#modal')).toHaveClass(/open/);
-      await expect(page.locator('#food-plate-mode')).toBeChecked();
+      await expect(page.locator('#food-plate-mode')).toHaveCount(0);
       await expect(page.locator('#food-grams')).toBeHidden();
       await expect(page.locator('#portion-field')).toBeHidden();
       await page.locator('[data-companion-toggle="' + BEEF + '"]').click();
@@ -964,11 +959,11 @@ test.describe('Smoke: composite dish editor ingredients', () => {
 
     const topOf = async (page, sel) => (await page.locator(sel).first().boundingBox()).y;
 
-    test('the meal picker shows date, meal, plate toggle, amounts, note, ingredients and the add button in order', async ({ page }) => {
+    test('the meal picker shows date, meal, amounts, note, ingredients and the add button in order', async ({ page }) => {
       await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [plateDish(false)], foods: [], weights: [] });
       await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Lunch plate')));
-      await expect(page.locator('#pick-plate-label')).toContainText('Plate (My set)');
-      const order = ['#pick-dates', '#pick-meals', '#pick-plate-mode', '#pick-total-label', '#pick-kcal', '#pick-components-note', '#pick-components-title', '#pick-components-list [data-component-item]', '#pick-component-add', '#pick-add'];
+      await expect(page.locator('#pick-modal')).not.toContainText('Plate (My set)');
+      const order = ['#pick-dates', '#pick-meals', '#pick-grams', '#pick-protein', '#pick-components-note', '#pick-components-title', '#pick-components-list [data-component-item]', '#pick-component-add', '#pick-add'];
       let prev = -1;
       for (const sel of order) {
         await expect(page.locator(sel).first()).toBeVisible();
@@ -976,21 +971,25 @@ test.describe('Smoke: composite dish editor ingredients', () => {
         expect(y, sel).toBeGreaterThan(prev);
         prev = y;
       }
-      await page.locator('#pick-plate-mode').check();
-      await expect(page.locator('#pick-grams')).toBeHidden();
-      await expect(page.locator('#pick-total-label')).toBeHidden();
-      await expect(page.locator('#pick-kcal')).toBeHidden();
-      expect(await topOf(page, '#pick-plate-mode')).toBeLessThan(await topOf(page, '#pick-components-note'));
     });
 
-    test('the plate toggle is hidden in the meal picker for a simple product', async ({ page }) => {
+    test('a plate in the meal picker shows no amount fields, only its ingredients and total', async ({ page }) => {
+      await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [plateDish(true)], foods: [], weights: [] });
+      await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Lunch plate')));
+      await expect(page.locator('#pick-grams')).toBeHidden();
+      await expect(page.locator('#pick-kcal')).toBeHidden();
+      await expect(page.locator('[data-pick-plate-total]')).toBeVisible();
+      expect(await topOf(page, '#pick-meals')).toBeLessThan(await topOf(page, '#pick-components-note'));
+    });
+
+    test('there is no plate switch in the meal picker for a simple product', async ({ page }) => {
       await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [milk], foods: [], weights: [] });
       await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Milk')));
       await expect(page.locator('#pick-grams')).toBeVisible();
-      await expect(page.locator('#pick-plate-label')).toBeHidden();
+      await expect(page.locator('#pick-plate-mode, #pick-plate-label')).toHaveCount(0);
     });
 
-    test('the meal entry editor shows meal, plate toggle, amounts, note, ingredients and save in order', async ({ page }) => {
+    test('the meal entry editor shows meal, amounts, note, ingredients and save in order', async ({ page }) => {
       const today = new Date().toLocaleDateString('en-CA');
       await openApp(page, {
         prefs: { ...BASE_PREFS, lang: 'en' },
@@ -1005,9 +1004,9 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await openView(page, 'diary');
       await page.locator('#diary-meals [data-edit-food]').click();
       await expect(page.locator('#modal')).toHaveClass(/open/);
-      await expect(page.locator('#food-plate-mode')).not.toBeChecked();
+      await expect(page.locator('#food-plate-mode')).toHaveCount(0);
       await expect(page.locator('#food-date').locator('xpath=..')).toBeHidden();
-      const order = ['#food-meal-buttons', '#food-plate-mode', '#food-grams', '#food-protein', '#food-components-field .companion-portion-note', '#food-components-title', '#food-components-list [data-component-item]', '#food-component-add', '#food-save'];
+      const order = ['#food-meal-buttons', '#food-grams', '#food-protein', '#food-components-field .companion-portion-note', '#food-components-title', '#food-components-list [data-component-item]', '#food-component-add', '#food-save'];
       let prev = -1;
       for (const sel of order) {
         await expect(page.locator(sel).first()).toBeVisible();
@@ -1015,9 +1014,6 @@ test.describe('Smoke: composite dish editor ingredients', () => {
         expect(y, sel).toBeGreaterThan(prev);
         prev = y;
       }
-      await page.locator('#food-plate-mode').check();
-      await expect(page.locator('#food-grams')).toBeHidden();
-      await expect(page.locator('#food-auto')).toBeHidden();
     });
 
     test('clearing an ingredient amount while editing a meal entry keeps its calories and macros', async ({ page }) => {
@@ -1069,7 +1065,7 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       expect(await page.evaluate(() => state.products[0].components.map((c) => [c.grams, c.kcal, c.protein, c.fat, c.carbs]))).toEqual([[150, 195, 3.8, 0.8, 42], [100, 250, 26, 15, 0]]);
     });
 
-    test('the meal entry editor with the plate toggle fits a 360px screen', async ({ page }) => {
+    test('the meal entry editor of a dish fits a 360px screen', async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 740 });
       const today = new Date().toLocaleDateString('en-CA');
       await openApp(page, {
@@ -1081,7 +1077,7 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await openView(page, 'diary');
       await page.locator('#diary-meals [data-edit-food]').click();
       await expect(page.locator('#modal')).toHaveClass(/open/);
-      for (const sel of ['#food-plate-label', '#food-meal-buttons', '#food-components-field .companion-portion-note', '#food-component-add']) {
+      for (const sel of ['#food-meal-buttons', '#food-grams', '#food-components-field .companion-portion-note', '#food-component-add']) {
         const box = await page.locator(sel).first().boundingBox();
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(360);
@@ -1094,7 +1090,7 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: [plateDish(true)], foods: [], weights: [] });
       await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Lunch plate')));
       await expect(page.locator('[data-pick-plate-total]')).toBeVisible();
-      for (const sel of ['#pick-plate-mode', '[data-pick-plate-total]', '#pick-components-note']) {
+      for (const sel of ['#pick-components-list [data-component-item]', '[data-pick-plate-total]', '#pick-components-note']) {
         const box = await page.locator(sel).first().boundingBox();
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(360);
@@ -1167,8 +1163,8 @@ test.describe('Smoke: product type icons and hints', () => {
     const dish = { id: 'p-dish', name: 'Borscht', grams: 200, kcal: 200, protein: 10, fat: 4, carbs: 20, components: [ing('c-1', 'Beet'), ing('c-2', 'Cabbage')] };
     const plate = { id: 'p-plate', name: 'Breakfast set', grams: 200, kcal: 200, protein: 10, fat: 4, carbs: 20, components: [ing('c-3', 'Egg', { plate: true }), ing('c-4', 'Bread', { plate: true })] };
     const addons = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 50 }] };
-    const mixed = { id: 'p-mixed', name: 'Oatmeal with honey', grams: 200, kcal: 200, protein: 10, fat: 4, carbs: 20, components: [ing('c-5', 'Oats'), ing('c-6', 'Milk')], companions: [{ id: MILK, grams: 10 }] };
-    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [simple, dish, plate, addons, mixed, milk], foods: [], weights: [] });
+    const legacy = { id: 'p-legacy', name: 'Oatmeal with honey', grams: 200, kcal: 200, protein: 10, fat: 4, carbs: 20, components: [ing('c-5', 'Oats'), ing('c-6', 'Milk')], companions: [{ id: MILK, grams: 10 }] };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [simple, dish, plate, addons, legacy, milk], foods: [], weights: [] });
     await page.setViewportSize({ width: 360, height: 800 });
     await openView(page, 'products');
     const item = (id) => page.locator(`#products-list .product-item[data-product-id="${id}"] .product-name`);
@@ -1178,11 +1174,13 @@ test.describe('Smoke: product type icons and hints', () => {
     await expect(item(plate.id).locator('.product-type-plate')).toHaveAttribute('title', 'Plate (My set)');
     await expect(item(addons.id).locator('.product-has-companions')).toHaveCount(1);
     await expect(item(addons.id).locator('.product-is-composite')).toHaveCount(0);
-    await expect(item(mixed.id).locator('.product-type-mixed')).toHaveCount(1);
-    await expect(item(mixed.id).locator('.product-is-composite, .product-has-companions')).toHaveCount(1);
+    // an older record with ingredients and add-ons is shown as a recipe dish
+    await expect(item(legacy.id).locator('.product-type-dish')).toHaveCount(1);
+    await expect(item(legacy.id).locator('.product-has-companions, .product-type-mixed')).toHaveCount(0);
 
     await page.click('#product-new');
-    const hints = { simple: 'banana', dish: 'borscht', addons: 'coffee', plate: 'breakfast', mixed: 'oatmeal' };
+    await expect(page.locator('#product-type-field .dd-opt[data-value="mixed"], #product-type option[value="mixed"]')).toHaveCount(0);
+    const hints = { simple: 'banana', dish: 'borscht', addons: 'coffee', plate: 'breakfast' };
     for (const [type, word] of Object.entries(hints)) {
       await chooseProductType(page, type);
       const hint = page.locator('#product-type-hint');
