@@ -3818,9 +3818,6 @@
               <label for="product-type" data-i18n="productTypeLabel"
                 >Product type</label
               ><select id="product-type">
-                <option value="simple" data-i18n="productTypeSimple">
-                  Simple product
-                </option>
                 <option value="addons" data-i18n="compositionMethodAddons">
                   Main product + add-ons
                 </option>
@@ -6300,6 +6297,7 @@
               "Simplified the windows for creating a product and for adding or editing a meal entry.",
               "In the product window, add-ons can be switched on or off with a checkbox; only checked add-ons count in the product totals and in My products.",
               "In the product window, a recipe dish shows its totals per 100 g, a plate shows the totals of the grams entered, and a product with add-ons shows the main product, the add-ons and the overall total separately.",
+              "There is no separate simple product type: a product without add-ons, or with all of them unchecked, counts as a simple product; when adding to a meal, unchecking every ingredient or add-on adds the product as one simple product.",
               "Improved minor interface details in the product window.",
             ],
             uk: [
@@ -6313,6 +6311,7 @@
               "Спрощено вікна створення продукту, додавання й редагування запису в прийомі їжі.",
               "У вікні продукту додатки можна вмикати й вимикати галочкою; у підсумках продукту й у «Моїх продуктах» враховуються лише позначені додатки.",
               "У вікні продукту страва за рецептом показує підсумок на 100 г, тарілка — підсумок введених грамів, а продукт із додатками — окремо основний продукт, додатки й загальний підсумок.",
+              "Окремого типу «Простий продукт» більше немає: продукт без додатків або з усіма знятими галочками рахується як простий; під час додавання в прийом їжі, якщо зняти галочки з усіх складників чи додатків, продукт додається як один простий продукт.",
               "Покращено дрібні деталі інтерфейсу у вікні продукту.",
             ],
           },
@@ -8103,14 +8102,15 @@
             })
           : "simple";
       }
-      const PRODUCT_TYPES = ["simple", "addons", "plate", "dish"],
+      // A product without add-ons (or with all of them off) is a simple product,
+      // so there is no separate simple type to choose.
+      const PRODUCT_TYPES = ["addons", "plate", "dish"],
         PRODUCT_TYPE_HINTS = {
-          simple: "productTypeSimpleDesc",
           dish: "compositionMethodDishDesc",
           addons: "compositionMethodAddonsDesc",
           plate: "compositionMethodPlateDesc",
         };
-      let productType = "simple",
+      let productType = "addons",
         productFormStash = null;
       function productTypeHasIngredients(type) {
         return type === "dish" || type === "plate";
@@ -8158,7 +8158,7 @@
         // The main product is never lost when the type changes.
         let fromIng = productTypeHasIngredients(productType),
           toIng = productTypeHasIngredients(next);
-        // Recipe or plate -> add-ons or simple: the user picks the main product.
+        // Recipe or plate -> add-ons: the user picks the main product.
         if (fromIng && !toIng && currentCompositeIngredients.length) {
           let mainId = await chooseMainIngredient(next);
           if (mainId === null) {
@@ -8211,7 +8211,7 @@
         if (list.length <= 1) return list[0]?.id ?? "";
         let first = list.find((c) => c.enabled !== false) || list[0];
         return askChoice(
-          t(next === "simple" ? "chooseMainSimple" : "chooseMainAddons"),
+          t("chooseMainAddons"),
           list.map((c) => ({
             value: c.id,
             label: `${c.name} · ${Math.round(+c.grams * 10) / 10} ${t("g")}`,
@@ -8222,21 +8222,11 @@
       }
       function convertProductParts(next, mainId) {
         let v = CALC_IDS.map((id) => +$("#" + id).value || 0);
-        if (next === "simple") {
-          // The chosen ingredient becomes the product; the list stays until saving,
-          // so switching back to a recipe or plate brings it back unchanged.
-          let m =
-            convertibleIngredients().find((c) => c.id === mainId) ||
-            convertibleIngredients()[0];
-          if (m)
-            [m.grams, m.kcal, m.protein, m.fat, m.carbs].forEach(
-              (x, i) => ($("#" + CALC_IDS[i]).value = Math.round((+x || 0) * 10) / 10),
-            );
-        } else if (productTypeHasIngredients(next)) {
-          // A new simple product with nothing entered has no main product yet.
+        if (productTypeHasIngredients(next)) {
+          // A new product with nothing entered has no main product yet.
           let hasMain =
             v[0] > 0 &&
-            (productTypeHasAddons(productType) ||
+            ((productTypeHasAddons(productType) && editingCompanions.length) ||
               editingProductId ||
               isEditingCatalogProduct ||
               v.slice(1).some((x) => x > 0));
@@ -9048,7 +9038,7 @@
         }));
       }
       function pickEntryNutrients(targetG) {
-        let p = pickProductSource;
+        let p = pickAllPartsOff() ? pickSingleProduct() : pickProductSource;
         if (!p) return null;
         if (pickIsCompositeDish())
           return calcProductEntry(
@@ -9065,11 +9055,37 @@
         pickComponentGrams = new Map(),
         pickComponentEnabled = new Map(),
         pickPlateMode = false;
-      function pickIsCompositeDish() {
+      function pickHasCompositeDish() {
         return Boolean(
           pickProductSource &&
             productKindIsCompositeDish(productKindOf(pickProductSource)),
         );
+      }
+      // With every ingredient unchecked the product is added as one simple product:
+      // the saved product's own calories and macros for the entered grams.
+      function pickAllPartsOff() {
+        return (
+          pickMode === "food" &&
+          pickHasCompositeDish() &&
+          pickActiveComponents.length > 0 &&
+          !pickActiveComponents.some((c) =>
+            pickComponentEnabled.has(c.id)
+              ? pickComponentEnabled.get(c.id)
+              : c.enabled !== false,
+          )
+        );
+      }
+      function pickSingleProduct() {
+        let p = pickSavedProduct || pickProductSource;
+        return p ? { ...p, components: [], companions: [] } : null;
+      }
+      function pickAmountBase() {
+        return pickPortionBase(
+          pickAllPartsOff() ? pickSingleProduct() : pickProductSource,
+        );
+      }
+      function pickIsCompositeDish() {
+        return pickHasCompositeDish() && !pickAllPartsOff();
       }
       function pickIsPlate() {
         return pickPlateMode && pickIsCompositeDish();
@@ -9184,6 +9200,11 @@
         let plate = pickIsPlate();
         $("#pick-meal-pane").classList.toggle("is-plate-entry", plate);
         setPlateNote($("#pick-components-note"), plate);
+        if (pickAllPartsOff()) {
+          let note = $("#pick-components-note");
+          note.dataset.i18n = "pickAllPartsOffNote";
+          note.textContent = t("pickAllPartsOffNote");
+        }
         let itemsHtml = comps
           .map((c) => {
             let g = pickComponentGrams.has(c.id)
@@ -9228,7 +9249,7 @@
           return;
         }
         if (pickIsCompositeDish()) {
-          let base = pickPortionBase(pickProductSource);
+          let base = pickAmountBase();
           let targetG = +$("#pick-grams").value || (base * pickN) || base;
           let currentComps = getPickActiveComps();
           let nutrients = calcCompositeNutrients(currentComps, targetG);
@@ -9239,7 +9260,8 @@
       $("#pick-components-list").addEventListener("change", (e) => {
         let id = e.target.dataset.componentToggle;
         if (!id || !pickProductSource) return;
-        let enabled = e.target.checked;
+        let enabled = e.target.checked,
+          wasOff = pickAllPartsOff();
         pickComponentEnabled.set(id, enabled);
         let card = e.target.closest("[data-component-item]");
         if (card) {
@@ -9247,13 +9269,22 @@
           let input = card.querySelector("[data-component-grams]");
           if (input) input.disabled = !enabled;
         }
+        // Unchecking the last ingredient turns the entry into one simple product,
+        // checking one again brings the dish or plate counting back.
+        if (pickAllPartsOff() !== wasOff) {
+          renderPickComponents();
+          syncPickAmountUi();
+          setPickPortions(1);
+          syncPickEntryTotal();
+          return;
+        }
         if (pickIsPlate()) {
           updatePickPlateCalc();
           pickHint();
           return;
         }
         if (pickIsCompositeDish()) {
-          let base = pickPortionBase(pickProductSource);
+          let base = pickAmountBase();
           let targetG = +$("#pick-grams").value || (base * pickN) || base;
           let currentComps = getPickActiveComps();
           let nutrients = calcCompositeNutrients(currentComps, targetG);
@@ -9268,7 +9299,7 @@
         if (!pickProductSource || pickIsPlate()) return;
         let field = $("#pick-" + key),
           value = +field.value,
-          base = pickPortionBase(pickProductSource),
+          base = pickAmountBase(),
           ref = pickEntryNutrients(base);
         if (!ref || !(base > 0) || !(value >= 0) || !(+ref[key] > 0)) return;
         let g = Math.round(((value / +ref[key]) * base) * 10) / 10,
@@ -11771,6 +11802,7 @@
             ? productComponents(p).map((c) => ({ ...c }))
             : [];
           productType = productKindOf(p);
+          if (!PRODUCT_TYPES.includes(productType)) productType = "addons";
         }
         productFormStash = null;
         $("#product-companions-field").classList.remove("hidden");
@@ -11815,7 +11847,7 @@
         pickN = 1,
         pickDate = "today";
       function pickHint() {
-        let p = pickProduct;
+        let p = pickAllPartsOff() ? pickSingleProduct() : pickProduct;
         if (!p) return;
         if (pickIsCompositeDish()) {
           $("#pick-hint").textContent = "";
@@ -11901,7 +11933,7 @@
       }
       function refreshPickRecipePart() {
         if (!pickProductSource || pickIsPlate()) return;
-        let base = pickPortionBase(pickProductSource);
+        let base = pickAmountBase();
         updatePickNutrientFields(
           pickEntryNutrients(Math.round(base * pickN * 10) / 10),
         );
@@ -11909,7 +11941,7 @@
       function setPickPortions(n) {
         pickN = n;
         fillPortionSelect($("#pick-portions"), n);
-        let base = pickPortionBase(pickProductSource);
+        let base = pickAmountBase();
         let targetG = Math.round(base * n * 10) / 10;
         $("#pick-grams").value = targetG > 0 ? calcFmt("grams", targetG) : "";
         if (pickProductSource) updatePickNutrientFields(pickEntryNutrients(targetG));
@@ -18189,7 +18221,7 @@
       );
       $("#pick-grams").addEventListener("input", () => {
         if (pickIsPlate() || !pickProductSource) return;
-        let base = pickPortionBase(pickProductSource),
+        let base = pickAmountBase(),
           g = +$("#pick-grams").value;
         if (!(g >= 0)) return;
         if (base > 0 && g > 0) {
@@ -18205,23 +18237,10 @@
         ),
       );
       $("#pick-add").onclick = async () => {
-        let p = pickProductSource || pickProduct,
-          n = pickN,
-          selectedComps =
-            pickActiveComponents && pickActiveComponents.length
-              ? pickActiveComponents
-              : p
-                ? productComponents(p)
-                : [];
-        if (
-          selectedComps.length &&
-          !selectedComps.some((c) =>
-            pickComponentEnabled.has(c.id)
-              ? pickComponentEnabled.get(c.id)
-              : c.enabled !== false,
-          )
-        )
-          return toast(t("compositeNeedEnabledIngredient"));
+        // With every ingredient unchecked the saved product is added as one simple product.
+        let single = pickAllPartsOff(),
+          p = single ? pickSingleProduct() : pickProductSource || pickProduct,
+          n = pickN;
         if (!p) return toast(t("badNumber"));
         let base = pickPortionBase(p);
         let pickTargetG = +$("#pick-grams").value || (base * n);
@@ -18234,8 +18253,9 @@
           if (pickDate === "tomorrow") d.setDate(d.getDate() + 1);
           return d.toLocaleDateString("en-CA");
         })();
-        let comps =
-          pickActiveComponents && pickActiveComponents.length
+        let comps = single
+          ? []
+          : pickActiveComponents && pickActiveComponents.length
             ? pickActiveComponents
             : p
               ? productComponents(p)
@@ -18298,7 +18318,13 @@
           return;
         }
         let addons = productCompanions(p);
-        if (addons.length) {
+        // With every add-on unchecked only the main product is added, as a simple product.
+        if (
+          addons.some((c) => {
+            let sel = pickCompanionSel.get(c.id);
+            return !sel?.removed && (sel ? !!sel.on : true);
+          })
+        ) {
           let entry = pickCompanionEntry(p, n);
           let main = await addFood({
             name: p.name,
