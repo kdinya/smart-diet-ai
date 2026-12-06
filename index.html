@@ -6311,9 +6311,11 @@
           added: {
             en: [
               "When adding a dish to a meal, you can choose how to count it: as a product with add-ons, a plate or a recipe dish; the saved type is selected by default.",
+              "In a recipe or plate, the product's own part that is not saved in My products can be changed with the pencil button next to the trash; it also follows the product's new name.",
             ],
             uk: [
               "Під час додавання страви в прийом їжі можна вибрати, як її рахувати: як продукт із додатками, тарілку чи страву за рецептом; за замовчуванням вибрано збережений тип.",
+              "У страві за рецептом і тарілці власну частину продукту, якої немає в «Моїх продуктах», можна змінити кнопкою олівця поруч із кошиком; вона також бере нову назву продукту.",
             ],
           },
           fixed: {
@@ -6323,6 +6325,7 @@
               "After an app update, windows no longer show untranslated labels or old styles until a reload.",
               "Switching a product with add-ons to a plate or a recipe dish no longer loses its main product.",
               "A main product removed from the ingredients no longer comes back when the product type is switched.",
+              "A recipe or plate no longer keeps old values of an ingredient after that product is edited in My products.",
             ],
             uk: [
               "Імпорт резервної копії тепер зберігає інгредієнти страв, додатки, позначки перевірки та склад записів.",
@@ -6330,6 +6333,7 @@
               "Після оновлення застосунку вікна більше не показують неперекладені підписи чи старі стилі до перезавантаження.",
               "Зміна типу продукту з додатками на тарілку чи страву за рецептом більше не губить основний продукт.",
               "Основний продукт, видалений з інгредієнтів, більше не повертається під час зміни типу продукту.",
+              "Страва за рецептом і тарілка більше не тримають старі дані інгредієнта після редагування цього продукту в «Моїх продуктах».",
             ],
           },
           improved: {
@@ -7394,7 +7398,9 @@
         if (typeof renderInbox === "function") renderInbox();
         if (typeof renderLocalOwner === "function") renderLocalOwner();
       }
-      const TRASH =
+      const PENCIL =
+          '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        TRASH =
           '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         mealOpen = new Map(),
         MEAL_SPLIT = { breakfast: 0.25, lunch: 0.35, dinner: 0.4 },
@@ -7878,6 +7884,15 @@
           tot = compositeEditorTotals(plate);
         el.innerHTML = `<div class="companion-summary" data-composite-summary="${plate ? "plate" : "per100"}">${nutritionSummaryRow(t(plate ? "componentsTotal" : "componentsPer100"), tot)}</div>`;
       }
+      // The saved product an ingredient comes from: the same id, else the same
+      // name; the product being edited is never its own source.
+      function ingredientSavedProduct(ing, selfId) {
+        if (!ing) return null;
+        let byId = state.products.find((p) => p.id === ing.id);
+        if (byId && byId.id !== selfId) return byId;
+        let byName = findProduct(ing.name);
+        return byName && byName.id !== selfId ? byName : null;
+      }
       function renderCompositeIngredients() {
         let el = $("#composite-ingredients-list");
         if (!el) return;
@@ -7896,7 +7911,13 @@
             let id = esc(ing.id),
               enabled = ing.enabled !== false,
               isOpen = openCompanions.has(ing.id),
-              removeLabel = t("ingredientRemove").replace("{name}", esc(ing.name));
+              removeLabel = t("ingredientRemove").replace("{name}", esc(ing.name)),
+              // Only the product's own part, kept nowhere else, is edited here;
+              // an ingredient saved in My products follows that product.
+              editable =
+                modalMode === "product" &&
+                !ingredientSavedProduct(ing, editingProductId),
+              editLabel = t("ingredientEdit").replace("{name}", esc(ing.name));
             return `<div class="component-card composite-ingredient-card${enabled ? "" : " is-disabled"}${isOpen ? "" : " collapsed"}" data-ingredient-id="${id}">
               <div class="companion-top">
                 <label class="companion-toggle-label">
@@ -7908,7 +7929,7 @@
                   <button type="button" class="companion-toggle" data-companion-toggle="${id}" aria-expanded="${isOpen}" aria-label="${t(isOpen ? "companionCollapse" : "companionExpand")}" title="${t(isOpen ? "companionCollapse" : "companionExpand")}"><span class="product-chevron" aria-hidden="true"></span></button>
                 </div>
               </div>
-              <div class="companion-controls is-single has-remove">
+              <div class="companion-controls is-single has-remove${editable ? " has-edit" : ""}">
                 <div class="companion-field">
                   <span class="companion-field-label">${t("amountG")}</span>
                   <div class="companion-input-wrap">
@@ -7916,6 +7937,7 @@
                     <span class="companion-unit">${t("g")}</span>
                   </div>
                 </div>
+                ${editable ? `<button type="button" class="companion-edit" data-composite-ingredient-edit="${id}" aria-label="${editLabel}" title="${editLabel}">${PENCIL}</button>` : ""}
                 <button type="button" class="del companion-remove" data-composite-ingredient-remove="${id}" aria-label="${removeLabel}" title="${removeLabel}">${TRASH}</button>
               </div>
               <div class="companion-nutrition" data-ingredient-macros="${id}"><span class="companion-grams">${n(ing.grams)} ${t("g")}</span> · <span class="companion-kcal"><strong>${Math.round(+ing.kcal || 0)}</strong> ${t("kcal")}</span> · <span class="companion-macros">${t("proteinShort")} ${n(ing.protein)} · ${t("fatShort")} ${n(ing.fat)} · ${t("carbsShort")} ${n(ing.carbs)} ${t("g")}</span></div>
@@ -8990,6 +9012,17 @@
       });
       $("#composite-ingredients-list").addEventListener("click", async (e) => {
         if (onCompanionToggleClick(e)) return;
+        let ed = e.target.closest("[data-composite-ingredient-edit]");
+        if (ed) {
+          let ing = currentCompositeIngredients.find(
+            (x) => x.id === ed.dataset.compositeIngredientEdit,
+          );
+          if (!ing) return;
+          if (modalMode === "product" && $("#modal").classList.contains("open"))
+            stashProductForm();
+          openIngredientModal(ing);
+          return;
+        }
         let rm = e.target.closest("[data-composite-ingredient-remove]");
         if (!rm) return;
         let id = rm.dataset.compositeIngredientRemove;
@@ -9104,6 +9137,18 @@
         let previousProduct = src.editingId
           ? state.products.find((x) => x.id === src.editingId)
           : null;
+        // The product's own part, kept only inside it, follows its new name.
+        if (
+          previousProduct &&
+          prodKey(previousProduct.name) !== prodKey(targetName)
+        )
+          currentCompositeIngredients.forEach((c) => {
+            if (
+              prodKey(c.name) === prodKey(previousProduct.name) &&
+              !ingredientSavedProduct(c, previousProduct.id)
+            )
+              c.name = targetName.slice(0, 120);
+          });
         let previousCompanions =
           Array.isArray(previousProduct?.companions) &&
           previousProduct.companions.length
@@ -10137,9 +10182,80 @@
           return false;
         }
         syncQueue = staged;
+        if (old && productSourceChanged(old, item)) {
+          refreshingProducts.add(item.id);
+          try {
+            refreshProductsUsing(item, previousName);
+          } finally {
+            refreshingProducts.delete(item.id);
+          }
+        }
         render();
         if (!deferSync) runSync(false);
         return true;
+      }
+      // Recipes and plates keep copies of their ingredients; when a saved product
+      // changes, every product that uses it takes its new name and values for the
+      // same grams. Meal entries stay as they were saved.
+      const refreshingProducts = new Set();
+      function productSourceChanged(a, b) {
+        return (
+          prodKey(a.name) !== prodKey(b.name) ||
+          a.name !== b.name ||
+          ["grams", "kcal", "protein", "fat", "carbs"].some(
+            (k) => (+a[k] || 0) !== (+b[k] || 0),
+          )
+        );
+      }
+      function refreshProductsUsing(item, previousName) {
+        let keys = [prodKey(previousName), prodKey(item.name)].filter(Boolean),
+          base = +item.grams > 0 ? +item.grams : 100;
+        // Products are read again each time: a nested update may have changed them.
+        state.products.map((p) => p && p.id).forEach((id) => {
+          let p = state.products.find((x) => x && x.id === id);
+          if (
+            !p ||
+            p.id === item.id ||
+            refreshingProducts.has(p.id) ||
+            !Array.isArray(p.components) ||
+            !p.components.length
+          )
+            return;
+          let changed = false,
+            components = p.components.map((c) => {
+              if (
+                !c ||
+                c.id === p.id ||
+                !(c.id === item.id || keys.includes(prodKey(c.name))) ||
+                !(+c.grams > 0)
+              )
+                return c;
+              let n = scaleNutrients(item, base, +c.grams),
+                next = {
+                  ...c,
+                  name: String(item.name).slice(0, 120),
+                  kcal: n.kcal,
+                  protein: n.protein,
+                  fat: n.fat,
+                  carbs: n.carbs,
+                };
+              if (
+                next.name !== c.name ||
+                ["kcal", "protein", "fat", "carbs"].some(
+                  (k) => +next[k] !== +c[k],
+                )
+              ) {
+                changed = true;
+                return next;
+              }
+              return c;
+            });
+          if (changed)
+            putProduct(
+              { ...p, components, ...dishProductTotals(components) },
+              true,
+            );
+        });
       }
       function renameFoods(from, to) {
         let k = prodKey(from),
