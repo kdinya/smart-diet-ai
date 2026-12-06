@@ -68,8 +68,9 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     await expect(page.locator('#product-calc-buttons')).toBeHidden();
 
     // 5. Verify live totals summary
-    await expect(page.locator('#composite-summary')).toContainText('200');
-    await expect(page.locator('#composite-summary')).toContainText('410');
+    // A recipe dish shows its ingredient totals per 100 g: 410 kcal in 200 g -> 205 kcal.
+    await expect(page.locator('#composite-summary')).toContainText('per 100 g');
+    await expect(page.locator('#composite-summary')).toContainText('205 kcal');
 
     // 6. Save dish
     await page.click('#food-save');
@@ -273,8 +274,9 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     await page.fill(`#composite-ingredients-list [data-ingredient-grams="${PITA}"]`, '200');
     expect(await page.evaluate(() => modalMode)).toBe('product');
 
-    await expect(page.locator('#composite-summary')).toContainText('300');
-    await expect(page.locator('#composite-summary')).toContainText('660');
+    // 660 kcal in 300 g of dish -> 220 kcal per 100 g.
+    await expect(page.locator('#composite-summary')).toContainText('220 kcal');
+    await expect(page.locator('#composite-summary')).toContainText('100 g');
 
     await page.click('#food-save');
     await expect.poll(() => page.evaluate(() => {
@@ -1256,5 +1258,41 @@ test.describe('Smoke: product type icons and hints', () => {
 
     // The saved products never change.
     expect(await products()).toBe(before);
+  });
+});
+
+test.describe('Smoke: ingredient totals in the product editor', () => {
+  const salad = { id: 'salad-editor', name: 'Salad', grams: 200, kcal: 0, protein: 0, fat: 0, carbs: 0, components: [
+    { id: 'i-cucumber', name: 'Cucumber', grams: 300, kcal: 45, protein: 2.4, fat: 0.3, carbs: 9, enabled: true },
+    { id: 'i-tomato', name: 'Tomato', grams: 250, kcal: 50, protein: 2.5, fat: 0.5, carbs: 10.5, enabled: true },
+    { id: 'i-oil', name: 'Oil', grams: 20, kcal: 180, protein: 0, fat: 20, carbs: 0, enabled: true },
+    { id: 'i-cheese', name: 'Cheese', grams: 50, kcal: 175, protein: 12, fat: 13, carbs: 1, enabled: false },
+  ] };
+
+  test('a recipe dish shows its totals per 100 g and a plate the totals of the entered grams', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [salad], foods: [], weights: [] });
+    await page.setViewportSize({ width: 360, height: 760 });
+    await page.evaluate(() => openProductModal(state.products[0]));
+    const summary = page.locator('#composite-summary .companion-summary');
+    await expect(summary).toHaveAttribute('data-composite-summary', 'per100');
+    await expect(summary).toContainText('Total from ingredients per 100 g:');
+    await expect(summary).toContainText('48 kcal');
+    await expect(summary).toContainText('100 g · P 0.9 · F 3.6 · C 3.4 g');
+
+    await chooseProductType(page, 'plate');
+    await page.locator('#confirm-modal.open #confirm-ok').click();
+    await expect(summary).toHaveAttribute('data-composite-summary', 'plate');
+    await expect(summary).toContainText('Total from ingredients:');
+    await expect(summary).toContainText('275 kcal');
+    await expect(summary).toContainText('570 g · P 4.9 · F 20.8 · C 19.5 g');
+    const box = await summary.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+  });
+
+  test('ingredient totals follow the interface language', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: [salad], foods: [], weights: [] });
+    await page.evaluate(() => openProductModal(state.products[0]));
+    await expect(page.locator('#composite-summary')).toContainText('Разом зі складових на 100 г:');
   });
 });

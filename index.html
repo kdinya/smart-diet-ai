@@ -39,8 +39,8 @@
         rel="stylesheet"
     /></noscript>
     <script src="./vendor/supabase-js-2.117.3.js"></script>
-    <link rel="stylesheet" href="./css/main.css?v=330" />
-    <link rel="stylesheet" href="./css/responsive.css?v=325" />
+    <link rel="stylesheet" href="./css/main.css?v=331" />
+    <link rel="stylesheet" href="./css/responsive.css?v=326" />
     <style id="friends-collapsible-critical">
       .friends-collapsible summary,
       summary.friends-collapsible-summary {
@@ -6299,6 +6299,7 @@
               "The scroll-to-top button now appears as soon as you scroll up and hides while you scroll down.",
               "Simplified the windows for creating a product and for adding or editing a meal entry.",
               "In the product window, add-ons can be switched on or off with a checkbox; only checked add-ons count in the product totals and in My products.",
+              "In the product window, a recipe dish shows its totals per 100 g, a plate shows the totals of the grams entered, and a product with add-ons shows the main product, the add-ons and the overall total separately.",
               "Improved minor interface details in the product window.",
             ],
             uk: [
@@ -6311,6 +6312,7 @@
               "Кнопка «вгору» тепер з’являється, щойно починаєш гортати сторінку вгору, і ховається, коли гортаєш униз.",
               "Спрощено вікна створення продукту, додавання й редагування запису в прийомі їжі.",
               "У вікні продукту додатки можна вмикати й вимикати галочкою; у підсумках продукту й у «Моїх продуктах» враховуються лише позначені додатки.",
+              "У вікні продукту страва за рецептом показує підсумок на 100 г, тарілка — підсумок введених грамів, а продукт із додатками — окремо основний продукт, додатки й загальний підсумок.",
               "Покращено дрібні деталі інтерфейсу у вікні продукту.",
             ],
           },
@@ -7788,6 +7790,10 @@
       function syncCompositePlateNote() {
         setPlateNote($("#composite-ingredients-note"), productType === "plate");
       }
+      function nutritionSummaryRow(label, tot, row = "") {
+        let r = (v) => Math.round((+v || 0) * 10) / 10;
+        return `<div class="companion-summary-row${row === "total" ? " is-total" : ""}"${row ? ` data-row="${row}"` : ""}><span class="companion-summary-label">${label}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+tot.kcal || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(tot.grams)} ${t("g")} · ${t("proteinShort")} ${r(tot.protein)} · ${t("fatShort")} ${r(tot.fat)} · ${t("carbsShort")} ${r(tot.carbs)} ${t("g")}</span></div>`;
+      }
       function updateCompositeSummary() {
         syncProductCompositionView();
         let el = $("#composite-summary");
@@ -7799,24 +7805,18 @@
         let active = currentCompositeIngredients.filter(
           (c) => c.enabled !== false,
         );
-        let tg = 0,
-          tk = 0,
-          tp = 0,
-          tf = 0,
-          tc = 0;
-        active.forEach((c) => {
-          tg += +c.grams || 0;
-          tk += +c.kcal || 0;
-          tp += +c.protein || 0;
-          tf += +c.fat || 0;
-          tc += +c.carbs || 0;
-        });
-        let k = Math.round(tk),
-          p = Math.round(tp * 10) / 10,
-          fa = Math.round(tf * 10) / 10,
-          ca = Math.round(tc * 10) / 10,
-          g = Math.round(tg * 10) / 10;
-        el.innerHTML = `<div class="companion-summary"><span class="companion-summary-label">${t("componentsTotal")}:</span> <span class="companion-summary-kcal"><strong>${k}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${t("proteinShort")} ${p} · ${t("fatShort")} ${fa} · ${t("carbsShort")} ${ca} ${t("g")}</span> (${g} ${t("g")})</div>`;
+        // A recipe is shown per 100 g of the dish; a plate counts the grams entered.
+        let plate = productType === "plate",
+          tot = { grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 };
+        active.forEach((c) =>
+          Object.keys(tot).forEach((k) => (tot[k] += +c[k] || 0)),
+        );
+        if (!plate) {
+          let f = tot.grams > 0 ? 100 / tot.grams : 0;
+          Object.keys(tot).forEach((k) => (tot[k] *= f));
+          tot.grams = tot.grams > 0 ? 100 : 0;
+        }
+        el.innerHTML = `<div class="companion-summary" data-composite-summary="${plate ? "plate" : "per100"}">${nutritionSummaryRow(t(plate ? "componentsTotal" : "componentsPer100"), tot)}</div>`;
       }
       function renderCompositeIngredients() {
         let el = $("#composite-ingredients-list");
@@ -8350,9 +8350,45 @@
           ca = Math.round(carbs * 10) / 10;
         return `<div class="companion-summary"><span class="companion-summary-label">${t("companionsTotal")}:</span> <span class="companion-summary-kcal"><strong>+${k}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${t("proteinShort")} ${p} · ${t("fatShort")} ${fa} · ${t("carbsShort")} ${ca} ${t("g")}</span></div>`;
       }
+      function editorAddonTotals(items) {
+        let tot = { grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 };
+        (items || [])
+          .filter((c) => c.on !== false)
+          .forEach((c) => {
+            let item = companionProduct(c.id);
+            if (!item) return;
+            let base = +item.grams > 0 ? +item.grams : 100,
+              g = +c.grams > 0 ? +c.grams : base,
+              f = base > 0 ? g / base : 1;
+            tot.grams += g;
+            tot.kcal += (+item.kcal || 0) * f;
+            tot.protein += (+item.protein || 0) * f;
+            tot.fat += (+item.fat || 0) * f;
+            tot.carbs += (+item.carbs || 0) * f;
+          });
+        return tot;
+      }
+      // Product editor: the main product as entered, the add-ons, and both together.
+      function productAddonsSummaryHtml(items) {
+        if (!items || !items.length) return "";
+        let main = {},
+          add = editorAddonTotals(items),
+          all = {};
+        ["grams", "kcal", "protein", "fat", "carbs"].forEach((k, i) => {
+          main[k] = +$("#" + CALC_IDS[i]).value || 0;
+          all[k] = main[k] + add[k];
+        });
+        return `<div class="companion-summary companion-breakdown" data-addons-breakdown>${nutritionSummaryRow(t("mainProductLabel"), main, "main")}${nutritionSummaryRow(t("companionsTotal"), add, "addons")}${nutritionSummaryRow(t("entryTotalLabel"), all, "total")}</div>`;
+      }
       function updateCompanionsSummary(fieldId, items) {
         let el = $(fieldId);
-        if (el) el.innerHTML = companionSummaryHtml(items);
+        if (!el) return;
+        el.innerHTML =
+          fieldId === "#product-companions-summary" &&
+          modalMode === "product" &&
+          productType === "addons"
+            ? productAddonsSummaryHtml(items)
+            : companionSummaryHtml(items);
       }
       function updateCurrentCompanionsSummary(listEl) {
         if (listEl === $("#product-companions-list")) {
@@ -11587,6 +11623,18 @@
           syncPortions();
           syncFoodCompanions();
         }),
+      );
+      // The add-ons breakdown follows the main product's own values as they are typed.
+      CALC_IDS.forEach((id) =>
+        ["input", "change"].forEach((ev) =>
+          $("#" + id).addEventListener(ev, () => {
+            if (modalMode === "product" && productType === "addons")
+              updateCompanionsSummary(
+                "#product-companions-summary",
+                editingCompanions,
+              );
+          }),
+        ),
       );
       $("#food-grams").addEventListener("input", () => {
         if (isFoodPlateEntry()) return;

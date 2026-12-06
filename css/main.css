@@ -236,6 +236,21 @@ button {
 .companion-summary:empty {
   display: none;
 }
+.companion-summary-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.companion-breakdown {
+  display: grid;
+  gap: 4px;
+}
+.companion-breakdown .companion-summary-row.is-total {
+  padding-top: 4px;
+  border-top: 1px dashed var(--line);
+}
 .companion-summary-label {
   font-weight: 700;
   color: var(--ink);
@@ -608,6 +623,24 @@ button {
 }
 .companion-controls.is-single.has-remove {
   grid-template-columns: minmax(0, 1fr) 28px;
+}
+/* Narrow phones: the name, role, arrow, fields and delete icon stay inside the card
+   without moving anything up or down. */
+.companion-top > .composition-role {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.companion-top > .companion-actions,
+.companion-controls > .companion-remove {
+  flex-shrink: 0;
+}
+.companion-controls > .companion-field,
+.companion-controls .companion-input-wrap,
+.companion-controls .dd,
+.companion-controls .dd-btn,
+.companion-controls input {
+  min-width: 0;
+  max-width: 100%;
 }
 .companion-controls.has-remove > .companion-remove {
   width: 28px;
