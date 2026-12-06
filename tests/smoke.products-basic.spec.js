@@ -600,18 +600,19 @@ test.describe('Smoke: single product editor', () => {
     await expect(page.locator('#product-companions-field')).toBeHidden();
     const roles = page.locator('#composite-ingredients-list .composition-role');
     await expect(roles).toHaveCount(4);
-    await expect(page.locator('#composite-ingredients-note')).toContainText('whole dish (bowl)');
+    await expect(page.locator('#product-type-hint')).toContainText('entered for the whole pot or bowl');
+    await expect(page.locator('#composite-ingredients-note')).toBeHidden();
     await page.locator('#composite-ingredients-list [data-ingredient-id="i-oil"] [data-companion-toggle]').click();
     await page.fill('#composite-ingredients-list [data-ingredient-grams="i-oil"]', '30');
     await page.locator('#composite-ingredients-list [data-ingredient-id="i-cheese"] [data-composite-ingredient-enabled]').check();
     await expect(roles).toHaveText(['Grows with portion', 'Grows with portion', 'Grows with portion', 'Grows with portion']);
-    await expect(page.locator('#composite-ingredients-note')).toBeVisible();
+    await expect(page.locator('#product-type-hint')).toBeVisible();
     await page.click('#modal-close');
 
     await open(plate.id);
     await expect(type).toHaveValue('plate');
     await expect(roles).toHaveText(['Fixed', 'Fixed']);
-    await expect(page.locator('#composite-ingredients-note')).toContainText('exactly in the grams you entered');
+    await expect(page.locator('#product-type-hint')).toContainText('Each product counts exactly in its grams');
     await page.click('#modal-close');
 
     await open(legacyBowl.id);

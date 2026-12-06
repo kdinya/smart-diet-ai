@@ -9,7 +9,7 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0 };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [soup, milk, coffee], foods: [], weights: [] });
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Soup')));
-    await expect(page.locator('#pick-components-field .companion-portion-note')).toContainText('whole dish (bowl)');
+    await expect(page.locator('#pick-components-field .companion-portion-note')).toContainText('entered for the whole pot or bowl');
     await expect(page.locator('#pick-portions-field')).toBeHidden();
     await expect(page.locator('#pick-grams')).toBeVisible();
     await expect(page.locator('#pick-grams')).toHaveValue('200');
@@ -831,9 +831,10 @@ test.describe('Smoke: composite dish editor ingredients', () => {
     await expect(item.locator('[data-edit-product]')).toBeVisible();
     await item.locator('[data-edit-product]').click();
     await expect(page.locator('#modal')).toHaveClass(/open/);
-    const note = page.locator('#composite-ingredients-note');
+    await expect(page.locator('#composite-ingredients-note')).toBeHidden();
+    const note = page.locator('#product-type-hint');
     await expect(note).toBeVisible();
-    await expect(note).toContainText('whole dish (bowl)');
+    await expect(note).toContainText('entered for the whole pot or bowl');
     const box = await note.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(360);
@@ -880,14 +881,14 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await page.evaluate(() => openProductModal(state.products.find((p) => p.name === 'Lunch plate')));
       await expect(page.locator('#modal')).toHaveClass(/open/);
       await expect(page.locator('#product-type')).toHaveValue('dish');
-      await expect(page.locator('#composite-ingredients-note')).toContainText('whole dish (bowl)');
+      await expect(page.locator('#product-type-hint')).toContainText('entered for the whole pot or bowl');
       await chooseProductType(page, 'plate');
       await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
       await page.click('#confirm-ok');
       await expect(page.locator('#product-type')).toHaveValue('plate');
       await expect(page.locator('#composite-ingredients-list .composition-role')).toHaveText(['Fixed', 'Fixed']);
       await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(2);
-      await expect(page.locator('#composite-ingredients-note')).toContainText('exactly in the grams you entered');
+      await expect(page.locator('#product-type-hint')).toContainText('Each product counts exactly in its grams');
       await page.click('#food-save');
       await expect(page.locator('#modal')).not.toHaveClass(/open/);
       await expect.poll(() => page.evaluate(() => state.products.find((p) => p.name === 'Lunch plate').components.map((c) => c.plate === true))).toEqual([true, true]);
@@ -907,7 +908,7 @@ test.describe('Smoke: composite dish editor ingredients', () => {
       await expect(page.locator('#pick-grams')).toBeHidden();
       await expect(page.locator('#pick-portions-field')).toBeHidden();
       await expect(page.locator('#pick-kcal')).toBeHidden();
-      await expect(page.locator('#pick-components-note')).toContainText('exactly in the grams you entered');
+      await expect(page.locator('#pick-components-note')).toContainText('Each product counts exactly in its grams');
       await expect(page.locator('[data-pick-plate-total]')).toContainText('510');
       await page.locator('#pick-components-list [data-companion-toggle="' + RICE + '"]').click();
       await page.locator('#pick-components-list [data-component-grams="' + RICE + '"]').fill('100');

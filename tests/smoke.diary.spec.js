@@ -1552,7 +1552,7 @@ test.describe('Smoke: food entry choice modal', () => {
     await expect(page.locator("#pick-components-field")).toBeVisible();
     const pickNote = page.locator("#pick-components-field .companion-portion-note");
     await expect(pickNote).toBeVisible();
-    await expect(pickNote).toContainText("всю страву");
+    await expect(pickNote).toContainText("на всю каструлю чи миску");
 
     // Add to lunch
     await page.click("#pick-add");
@@ -1566,7 +1566,7 @@ test.describe('Smoke: food entry choice modal', () => {
     await expect(page.locator("#food-components-field")).toBeVisible();
     const editNote = page.locator("#food-components-field .companion-portion-note");
     await expect(editNote).toBeVisible();
-    await expect(editNote).toContainText("всю страву");
+    await expect(editNote).toContainText("на всю каструлю чи миску");
   });
 });
 
