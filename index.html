@@ -3814,11 +3814,28 @@
                 placeholder="e.g. cooked buckwheat"
               /><datalist id="my-products-list"></datalist>
             </div>
+            <div class="field hidden" id="food-method-field">
+              <label for="food-method" data-i18n="productTypeLabel"
+                >Product type</label
+              ><select id="food-method">
+                <option value="addons" data-i18n="compositionMethodAddons">
+                  Main product + add-ons
+                </option>
+                <option value="plate" data-i18n="compositionMethodPlate">
+                  Plate
+                </option>
+                <option value="dish" data-i18n="compositionMethodDish">
+                  Recipe dish
+                </option>
+              </select>
+            </div>
             <div class="field hidden" id="product-type-field">
               <label for="product-type" data-i18n="productTypeLabel"
                 >Product type</label
               ><select id="product-type">
-                <option value="" hidden>&nbsp;</option>
+                <option value="simple" data-i18n="productTypeSimple">
+                  Simple product
+                </option>
                 <option value="addons" data-i18n="compositionMethodAddons">
                   Main product + add-ons
                 </option>
@@ -3831,14 +3848,29 @@
               </select>
               <p class="field-hint product-type-hint" id="product-type-hint"></p>
             </div>
-            <div class="field hidden" id="product-main-field">
-              <label for="product-main-name" data-i18n="productMainNameLabel"
-                >Main product name</label
-              ><input
-                id="product-main-name"
-                maxlength="120"
-                autocomplete="off"
-              />
+            <div class="field hidden" id="product-main-block">
+              <label data-i18n="mainProductLabel">Main product</label>
+              <div id="product-main-choice">
+                <button type="button" class="food-choice-card" id="product-main-pick">
+                  <div class="food-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" /><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" /></svg></div>
+                  <div class="food-choice-content">
+                    <strong class="food-choice-title" data-i18n="mainPickTitle">Choose from my products</strong
+                    ><span class="food-choice-desc muted" data-i18n="mainPickDesc">Its calories and macros are copied</span>
+                  </div>
+                  <span class="food-choice-arrow" aria-hidden="true">›</span></button
+                ><button type="button" class="food-choice-card" id="product-main-manual">
+                  <div class="food-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg></div>
+                  <div class="food-choice-content">
+                    <strong class="food-choice-title" data-i18n="addManual">Add manually</strong
+                    ><span class="food-choice-desc muted" data-i18n="mainManualDesc">Enter amount, calories, and macros</span>
+                  </div>
+                  <span class="food-choice-arrow" aria-hidden="true">›</span>
+                </button>
+              </div>
+              <div class="product-main-chosen hidden" id="product-main-chosen">
+                <strong class="main-product-name" id="product-main-chosen-name"></strong
+                ><button type="button" class="btn small ghost" id="product-main-change" data-i18n="mainProductChange">Change</button>
+              </div>
             </div>
             <div class="field hidden" id="product-calc-field">
               <div class="form-row" id="product-calc-buttons" style="gap: 8px">
@@ -7803,6 +7835,21 @@
         let r = (v) => Math.round((+v || 0) * 10) / 10;
         return `<div class="companion-summary-row${row === "total" ? " is-total" : ""}"${row ? ` data-row="${row}"` : ""}><span class="companion-summary-label">${label}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+tot.kcal || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(tot.grams)} ${t("g")} · ${t("proteinShort")} ${r(tot.protein)} · ${t("fatShort")} ${r(tot.fat)} · ${t("carbsShort")} ${r(tot.carbs)} ${t("g")}</span></div>`;
       }
+      // A recipe is shown per 100 g of the dish; a plate counts the grams entered.
+      function compositeEditorTotals(plate) {
+        let tot = { grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 };
+        currentCompositeIngredients
+          .filter((c) => c.enabled !== false)
+          .forEach((c) =>
+            Object.keys(tot).forEach((k) => (tot[k] += +c[k] || 0)),
+          );
+        if (!plate) {
+          let f = tot.grams > 0 ? 100 / tot.grams : 0;
+          Object.keys(tot).forEach((k) => (tot[k] *= f));
+          tot.grams = tot.grams > 0 ? 100 : 0;
+        }
+        return tot;
+      }
       function updateCompositeSummary() {
         syncProductCompositionView();
         let el = $("#composite-summary");
@@ -7811,20 +7858,8 @@
           el.innerHTML = "";
           return;
         }
-        let active = currentCompositeIngredients.filter(
-          (c) => c.enabled !== false,
-        );
-        // A recipe is shown per 100 g of the dish; a plate counts the grams entered.
         let plate = productType === "plate",
-          tot = { grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 };
-        active.forEach((c) =>
-          Object.keys(tot).forEach((k) => (tot[k] += +c[k] || 0)),
-        );
-        if (!plate) {
-          let f = tot.grams > 0 ? 100 / tot.grams : 0;
-          Object.keys(tot).forEach((k) => (tot[k] *= f));
-          tot.grams = tot.grams > 0 ? 100 : 0;
-        }
+          tot = compositeEditorTotals(plate);
         el.innerHTML = `<div class="companion-summary" data-composite-summary="${plate ? "plate" : "per100"}">${nutritionSummaryRow(t(plate ? "componentsTotal" : "componentsPer100"), tot)}</div>`;
       }
       function renderCompositeIngredients() {
@@ -8112,35 +8147,41 @@
             })
           : "simple";
       }
-      // A product without add-ons (or with all of them off) is a simple product,
-      // so there is no separate simple type to choose.
-      const PRODUCT_TYPES = ["addons", "plate", "dish"],
+      const PRODUCT_TYPES = ["simple", "addons", "plate", "dish"],
         PRODUCT_TYPE_HINTS = {
+          simple: "productTypeSimpleHint",
           dish: "compositionMethodDishDesc",
           addons: "compositionMethodAddonsDesc",
           plate: "compositionMethodPlateDesc",
         };
-      let productType = "addons",
-        productAddonsChosen = false,
+      // editorMainValue: the main product's own name of an add-on product (empty
+      // means the product name). productMainSet: the main product of an add-on
+      // product is chosen or entered; until then only the choice is shown.
+      let productType = "simple",
+        editorMainValue = "",
+        productMainSet = false,
         productFormStash = null;
-      // A product without add-ons that the user has not marked as an add-on product
-      // shows an empty type: it is a simple product.
-      function productTypeShown() {
-        return productType === "addons" &&
-          !editingCompanions.length &&
-          !productAddonsChosen
-          ? ""
-          : productType;
+      function productMainFilled() {
+        return CALC_IDS.slice(1).some((id) => $("#" + id).value.trim() !== "");
       }
       function syncProductTypeSelect() {
         let select = $("#product-type"),
-          shown = productTypeShown();
+          shown = productType;
         if (!select) return shown;
-        if (select.value !== shown) select.value = shown;
-        $("#product-type-hint").textContent = t(
-          shown ? PRODUCT_TYPE_HINTS[shown] : "productTypeSimpleHint",
+        if (select.value !== shown) {
+          select.value = shown;
+          select.closest(".dd")?._sync?.();
+        }
+        $("#product-type-hint").textContent = t(PRODUCT_TYPE_HINTS[shown]);
+        let addons = shown === "addons";
+        $("#product-main-block").classList.toggle("hidden", !addons);
+        $("#product-main-choice").classList.toggle("hidden", productMainSet);
+        $("#product-main-chosen").classList.toggle("hidden", !productMainSet);
+        $("#product-main-chosen-name").textContent = editorMainName();
+        $("#food-fields").classList.toggle(
+          "product-main-pending",
+          addons && !productMainSet,
         );
-        $("#product-main-field").classList.toggle("hidden", shown !== "addons");
         return shown;
       }
       function productTypeHasIngredients(type) {
@@ -8156,7 +8197,6 @@
           addons = productTypeHasAddons(productType);
         $("#product-type-field").classList.remove("hidden");
         syncProductTypeSelect();
-        syncProductMainPlaceholder();
         section.classList.toggle("hidden", !dish && !addons);
         $("#product-composition-dish").classList.toggle("hidden", !dish);
         let companionsField = $("#product-companions-field");
@@ -8177,15 +8217,10 @@
           section.after(companionsField);
         section?.classList.add("hidden");
         $("#product-type-field")?.classList.add("hidden");
-        $("#product-main-field")?.classList.add("hidden");
-        $("#food-fields")?.classList.remove("product-derived");
+        $("#product-main-block")?.classList.add("hidden");
+        $("#food-fields")?.classList.remove("product-derived", "product-main-pending");
       }
       async function chooseProductType(next) {
-        if (next === "addons" && productType === "addons") {
-          productAddonsChosen = true;
-          syncProductTypeSelect();
-          return;
-        }
         let select = $("#product-type");
         if (!PRODUCT_TYPES.includes(next) || next === productType) {
           syncProductTypeSelect();
@@ -8194,8 +8229,9 @@
         // The main product is never lost when the type changes.
         let fromIng = productTypeHasIngredients(productType),
           toIng = productTypeHasIngredients(next);
-        // Recipe or plate -> add-ons: the user picks the main product.
-        if (fromIng && !toIng && currentCompositeIngredients.length) {
+        // Recipe or plate -> add-ons: the user picks the main product. Recipe or
+        // plate -> simple keeps the ingredients hidden until the product is saved.
+        if (next === "addons" && fromIng && currentCompositeIngredients.length) {
           let mainId = await chooseMainIngredient(next);
           if (mainId === null) {
             syncProductTypeSelect();
@@ -8233,8 +8269,18 @@
           syncProductTypeSelect();
           return;
         }
+        // Recipe or plate -> simple: the product keeps the totals it showed.
+        if (next === "simple" && fromIng && currentCompositeIngredients.length) {
+          let tot = compositeEditorTotals(productType === "plate");
+          if (tot.grams > 0)
+            CALC_KEYS.forEach(
+              (k, i) => ($("#" + CALC_IDS[i]).value = calcFmt(k, tot[k])),
+            );
+        }
+        // Simple -> add-ons: values already entered are the main product.
+        if (next === "addons" && !productMainSet && productMainFilled())
+          productMainSet = true;
         productType = next;
-        productAddonsChosen = next === "addons";
         renderProductComposition();
         renderCompositeIngredients();
         updateCompositeSummary();
@@ -8303,14 +8349,14 @@
             [r.main.grams, r.main.kcal, r.main.protein, r.main.fat, r.main.carbs].forEach(
               (x, i) => ($("#" + CALC_IDS[i]).value = x),
             );
-            $("#product-main-name").value = r.main.name;
+            editorMainValue = r.main.name;
+            productMainSet = true;
           }
           editingCompanions = r.companions;
           currentCompositeIngredients = [];
         }
         openCompanions.clear();
         productType = next;
-        productAddonsChosen = next === "addons";
         renderProductComposition();
         renderCompositeIngredients();
         updateCompositeSummary();
@@ -8320,14 +8366,8 @@
       // The main product of an add-on product: its own name, else the product name.
       function editorMainName() {
         return (
-          $("#product-main-name").value.trim() || $("#food-name").value.trim()
+          editorMainValue.trim() || $("#food-name").value.trim()
         ).slice(0, 120);
-      }
-      function syncProductMainPlaceholder() {
-        let input = $("#product-main-name");
-        if (input)
-          input.placeholder =
-            $("#food-name").value.trim() || t("productMainNamePlaceholder");
       }
       function mainNameHtml(name) {
         return `<strong class="main-product-name">${esc(name || t("mainProductLabel"))}</strong>`;
@@ -8337,7 +8377,8 @@
         productFormStash = {
           title: $("#modal-title").textContent,
           name: $("#food-name").value,
-          mainName: $("#product-main-name").value,
+          mainName: editorMainValue,
+          mainSet: productMainSet,
           values: CALC_IDS.map((id) => $("#" + id).value),
           verified: $("#product-verified").checked,
           note: note.value,
@@ -8348,7 +8389,6 @@
           catalogAddonSnap,
           companions: editingCompanions.map((c) => ({ ...c })),
           type: productType,
-          addonsChosen: productAddonsChosen,
           open: new Set(openCompanions),
           scroll: $("#modal .modal")?.scrollTop || 0,
         };
@@ -9022,14 +9062,47 @@
         toast(toastT("productSaved").replace("{name}", targetName));
         return true;
       }
-      ["#food-name", "#product-main-name"].forEach((sel) =>
+      ["#food-name"].forEach((sel) =>
         $(sel).addEventListener("input", () => {
           if (modalMode !== "product") return;
-          syncProductMainPlaceholder();
+          $("#product-main-chosen-name").textContent = editorMainName();
           let row = $("#product-companions-field [data-row=\"main\"] .companion-summary-label");
           if (row) row.innerHTML = mainNameHtml(editorMainName()) + ":";
         }),
       );
+      // The main product of an add-on product: copied from My products or typed in.
+      $("#product-main-pick").onclick = () => {
+        if (modalMode !== "product") return;
+        let self = editingProductId;
+        openCompanionPicker(
+          (id) => {
+            let p = companionProduct(id);
+            closePick();
+            if (!p || id === self) return;
+            [p.grams, p.kcal, p.protein, p.fat, p.carbs].forEach(
+              (x, i) => ($("#" + CALC_IDS[i]).value = calcFmt(CALC_KEYS[i], +x || 0)),
+            );
+            if (!$("#food-name").value.trim()) $("#food-name").value = p.name;
+            editorMainValue = String(p.name || "").slice(0, 120);
+            productMainSet = true;
+            renderProductComposition();
+            renderProductCompanions();
+            calcSnapshot();
+          },
+          [self, ...editingCompanions.map((c) => c.id)],
+        );
+      };
+      $("#product-main-manual").onclick = () => {
+        editorMainValue = "";
+        productMainSet = true;
+        renderProductComposition();
+        renderProductCompanions();
+        $("#food-grams").focus();
+      };
+      $("#product-main-change").onclick = () => {
+        productMainSet = false;
+        renderProductComposition();
+      };
       $("#product-companion-add").onclick = () => {
         if (modalMode === "product") {
           let self = editingProductId;
@@ -9554,7 +9627,131 @@
         if (m) m.outerHTML = foodMainBlockHtml();
         if (tt) tt.outerHTML = foodTotalBlockHtml();
       }
+      // An edited diary entry with add-ons or ingredients shows how it is counted.
+      function foodEntryMethod() {
+        return foodEntryHasBase() ? "addons" : foodPlateMode ? "plate" : "dish";
+      }
+      function syncFoodMethodField() {
+        let field = $("#food-method-field");
+        if (!field) return;
+        let show =
+          modalMode === "food" &&
+          !!editingFoodId &&
+          foodComponents.some((c) => !c.isBase && c.id !== "__base__");
+        field.classList.toggle("hidden", !show);
+        if (!show) return;
+        let select = $("#food-method"),
+          v = foodEntryMethod();
+        if (select.value !== v) {
+          select.value = v;
+          select.closest(".dd")?._sync?.();
+        }
+      }
+      // The parts as eaten in this entry: grams and nutrients already multiplied by
+      // the portions they follow.
+      function foodEatenParts() {
+        let items = foodComponentItems(),
+          hasBase = items.some((c) => c.isBase),
+          n = isFoodPlateEntry()
+            ? 1
+            : modalFoodPortions > 0
+              ? modalFoodPortions
+              : 1,
+          r = (v) => Math.round(v * 10) / 10;
+        return items.map((c) => {
+          let m = hasBase && !c.isBase ? 1 : n,
+            g = +c.grams || 0,
+            ref = +c.refGrams > 0 ? +c.refGrams : g,
+            f = ref > 0 ? g / ref : 1;
+          return {
+            id: c.id,
+            name: c.name,
+            isBase: c.isBase,
+            enabled: c.enabled !== false,
+            grams: r(g * m),
+            kcal: r((+c.kcal || 0) * f * m),
+            protein: r((+c.protein || 0) * f * m),
+            fat: r((+c.fat || 0) * f * m),
+            carbs: r((+c.carbs || 0) * f * m),
+          };
+        });
+      }
+      async function changeFoodEntryMethod(next) {
+        let cur = foodEntryMethod();
+        if (!editingFoodId || next === cur || !["addons", "plate", "dish"].includes(next))
+          return syncFoodMethodField();
+        let parts = foodEatenParts().filter((c) => c.grams > 0);
+        if (next === "addons") {
+          let list = parts.filter((c) => !c.isBase),
+            first = list.find((c) => c.enabled) || list[0];
+          if (!first) return syncFoodMethodField();
+          let mainId =
+            list.length > 1
+              ? await askChoice(
+                  t("chooseMainAddons"),
+                  list.map((c) => ({
+                    value: c.id,
+                    label: `${c.name} · ${c.grams} ${t("g")}`,
+                  })),
+                  first.id,
+                  t("compositionSwitchOk"),
+                )
+              : first.id;
+          if (mainId === null || mainId === undefined) return syncFoodMethodField();
+          parts = list.map((c) =>
+            c.id === mainId ? { ...c, id: "__base__", isBase: true, enabled: true } : c,
+          );
+          parts.sort((a, b) => (b.isBase ? 1 : 0) - (a.isBase ? 1 : 0));
+        } else {
+          parts = parts.map((c) =>
+            c.isBase ? { ...c, id: crypto.randomUUID(), isBase: false, enabled: true } : c,
+          );
+        }
+        let plate = next === "plate",
+          components = parts.map((c) => {
+            let base = {
+              id: c.id,
+              name: c.name,
+              grams: c.grams,
+              kcal: c.kcal,
+              protein: c.protein,
+              fat: c.fat,
+              carbs: c.carbs,
+              enabled: c.enabled,
+            };
+            if (next === "addons" && !c.isBase) return base;
+            return {
+              ...base,
+              ...(c.isBase ? { isBase: true } : {}),
+              portion: 1,
+              baseGrams: c.grams,
+              baseKcal: c.kcal,
+              baseProtein: c.protein,
+              baseFat: c.fat,
+              baseCarbs: c.carbs,
+              ...(plate ? { plate: true } : {}),
+            };
+          });
+        openCompanions = new Set();
+        foodPlateMode = false;
+        loadFoodEditComponents({
+          name: $("#food-name").value,
+          grams: parts.reduce((a, c) => a + (c.enabled ? c.grams : 0), 0),
+          portions: 1,
+          components,
+        });
+        modalFoodPortions = 1;
+        fillPortionSelect($("#food-portions"), 1);
+        syncPortions(1);
+        if (isFoodPlateEntry()) updateFoodPlateCalc();
+        else updateFoodComponentsCalc();
+        renderFoodComponents();
+      }
+      $("#food-method").addEventListener("change", (e) =>
+        changeFoodEntryMethod(e.target.value),
+      );
       function renderFoodComponents() {
+        syncFoodMethodField();
         let el = $("#food-components-field");
         if (!el) return;
         syncFoodPlateUi();
@@ -11849,8 +12046,8 @@
         $("#portion-field").classList.add("hidden");
         setLabelKey($("#food-save"), "saveProduct");
         fillFood(p || { grams: 100 });
-        $("#product-main-name").value =
-          p && typeof p.mainName === "string" ? p.mainName : "";
+        editorMainValue = p && typeof p.mainName === "string" ? p.mainName : "";
+        productMainSet = Boolean(p);
         editingCompanions = productCompanions(p || {});
         if (restore) {
           editingProductId = restore.editingProductId;
@@ -11859,7 +12056,8 @@
           catalogAddonSnap = restore.catalogAddonSnap;
           $("#modal-title").textContent = restore.title;
           $("#food-name").value = restore.name;
-          $("#product-main-name").value = restore.mainName || "";
+          editorMainValue = restore.mainName || "";
+          productMainSet = !!restore.mainSet;
           CALC_IDS.forEach((id, i) => ($("#" + id).value = restore.values[i]));
           $("#product-verified").checked = restore.verified;
           $("#product-note-input").value = restore.note;
@@ -11867,7 +12065,6 @@
           $("#product-note-toggle").classList.toggle("hidden", restore.noteOpen);
           editingCompanions = restore.companions;
           productType = restore.type;
-          productAddonsChosen = !!restore.addonsChosen;
           openCompanions = new Set(restore.open);
         } else {
           pendingAddonProducts = new Map();
@@ -11875,8 +12072,7 @@
             ? productComponents(p).map((c) => ({ ...c }))
             : [];
           productType = productKindOf(p);
-          if (!PRODUCT_TYPES.includes(productType)) productType = "addons";
-          productAddonsChosen = false;
+          if (!PRODUCT_TYPES.includes(productType)) productType = "simple";
         }
         productFormStash = null;
         $("#product-companions-field").classList.remove("hidden");
@@ -12089,8 +12285,10 @@
         pickCompanionSel = new Map();
         openCompanions = new Set();
       }
-      function openMealPicker(p) {
+      // opts: { meal, date, snackId } when the window is opened from a meal.
+      function openMealPicker(p, opts = {}) {
         if (interruptFoodAddForSleep()) return;
+        pickSnackId = opts.snackId || null;
         pickVirtualAddons = new Map();
         pickSavedProduct = p;
         let kind = productKindOf(p);
@@ -12100,8 +12298,21 @@
         pickMode = "food";
         pickExcludeIds = new Set();
         pickCompanionCb = null;
-        pickMeal = autoMeal();
-        pickDate = "today";
+        pickMeal = opts.meal || autoMeal();
+        let today = iso(),
+          tomorrow = (() => {
+            let d = new Date();
+            d.setDate(d.getDate() + 1);
+            return d.toLocaleDateString("en-CA");
+          })(),
+          dates = ["today", "tomorrow"];
+        pickDate =
+          !opts.date || opts.date === today
+            ? "today"
+            : opts.date === tomorrow
+              ? "tomorrow"
+              : opts.date;
+        if (!dates.includes(pickDate)) dates.unshift(pickDate);
         $("#pick-title").innerHTML =
           esc(t("pickMealTitle").replace("{name}", p.name)) +
           compositeProductBadge(p) +
@@ -12110,10 +12321,10 @@
         $("#pick-search-field").classList.add("hidden");
         $("#pick-body").innerHTML = "";
         $("#pick-meal-pane").classList.remove("hidden");
-        $("#pick-dates").innerHTML = ["today", "tomorrow"]
+        $("#pick-dates").innerHTML = dates
           .map(
             (d) =>
-              `<button type="button" class="btn${d === pickDate ? "" : " secondary"}" data-pick-date="${d}">${t(d)}</button>`,
+              `<button type="button" class="btn${d === pickDate ? "" : " secondary"}" data-pick-date="${d}">${d === "today" || d === "tomorrow" ? t(d) : esc(formatFoodDateLabel(d))}</button>`,
           )
           .join("");
         $("#pick-meals").innerHTML = ["breakfast", "lunch", "dinner", "snack"]
@@ -12129,7 +12340,8 @@
         syncPickEntryTotal();
         openPick();
       }
-      let pickSavedProduct = null;
+      let pickSavedProduct = null,
+        pickSnackId = null;
       $("#pick-method").addEventListener("change", (e) => {
         if (!pickSavedProduct || pickMode !== "food") return;
         pickVirtualAddons = new Map();
@@ -12186,6 +12398,8 @@
           return toast(t("badNumber"));
         // The chosen type decides which lists are saved; a list the type does not use
         // is cleared only after the user confirmed it when switching the type.
+        if (productType === "addons" && !productMainSet)
+          return toast(t("mainProductNeeded"));
         let keepAddons = productTypeHasAddons(productType),
           savedCompanions = keepAddons ? editingCompanions : [];
         if (productTypeHasIngredients(productType))
@@ -12294,8 +12508,8 @@
               ? { note: $("#product-note-input").value.trim().slice(0, 2000) }
               : {}),
             // Only an add-on product has a main product with its own name.
-            ...(keepAddons && $("#product-main-name").value.trim()
-              ? { mainName: $("#product-main-name").value.trim().slice(0, 120) }
+            ...(keepAddons && editorMainValue.trim()
+              ? { mainName: editorMainValue.trim().slice(0, 120) }
               : {}),
             ...(savedCompanions.length || old?.companions
               ? {
@@ -12426,6 +12640,100 @@
           window.nutritionBot?.hideMessage();
         }
       });
+      // Loads the parts of a diary entry being edited into the meal window.
+      function loadFoodEditComponents(foodToEdit) {
+        let comps = entryComponents(foodToEdit);
+        if (comps && comps.length) {
+          let portions = foodPortions(foodToEdit),
+            savedProduct = findProduct(foodToEdit.name);
+          let entryHasBase = comps.some(
+            (x) => x.isBase || x.id === "__base__",
+          );
+          foodPlateMode = !entryHasBase && isPlateComponents(comps);
+          if (!entryHasBase) {
+            $("#portion-field").classList.add("hidden");
+            foodComponents = comps.map((c) => {
+              let bowlG = +c.baseGrams > 0 ? +c.baseGrams : (+c.bowlGrams > 0 ? +c.bowlGrams : (+c.grams || 0));
+              let bK = Number.isFinite(+c.baseKcal) ? +c.baseKcal : (+c.kcal || 0);
+              let bP = Number.isFinite(+c.baseProtein) ? +c.baseProtein : (+c.protein || 0);
+              let bF = Number.isFinite(+c.baseFat) ? +c.baseFat : (+c.fat || 0);
+              let bC = Number.isFinite(+c.baseCarbs) ? +c.baseCarbs : (+c.carbs || 0);
+              return {
+                id: c.id,
+                name: c.name,
+                grams: Math.round(Math.max(0.1, bowlG) * 10) / 10,
+                baseGrams: bowlG,
+                baseKcal: bK,
+                baseProtein: bP,
+                baseFat: bF,
+                baseCarbs: bC,
+                kcal: bK,
+                protein: bP,
+                fat: bF,
+                carbs: bC,
+                enabled: c.enabled !== false,
+              };
+            });
+            foodComponentGrams = new Map(
+              foodComponents.map((c) => [c.id, c.grams]),
+            );
+            foodComponentEnabled = new Map(
+              foodComponents.map((c) => [c.id, c.enabled !== false]),
+            );
+            let base = portionBase();
+            modalFoodPortions = foodPortions(foodToEdit) || (base > 0 && +foodToEdit.grams > 0 ? Math.round((+foodToEdit.grams / base) * 100) / 100 : 1);
+            fillPortionSelect($("#food-portions"), modalFoodPortions);
+          } else {
+            foodComponents = comps.map((c) => {
+              if (!(c.isBase || c.id === "__base__"))
+                return addonComponentFromEntry(c);
+              let savedRef =
+                savedProduct &&
+                (savedProduct.components?.find((x) => x.id === c.id) ||
+                  savedProduct.companions?.find((x) => x.id === c.id));
+              let grams =
+                Number.isFinite(+c.baseGrams) && +c.baseGrams > 0
+                  ? +c.baseGrams
+                  : savedRef && +savedRef.grams > 0
+                    ? +savedRef.grams
+                    : Math.round(
+                        ((+c.grams || 0) /
+                          (+c.portion > 0 ? +c.portion : portions)) *
+                          10,
+                      ) / 10;
+              let factor =
+                (+c.grams || 0) > 0
+                  ? grams / c.grams
+                  : 1 / (+c.portion > 0 ? +c.portion : portions);
+              return {
+                id: c.id,
+                name: c.name,
+                grams: Math.round(Math.max(0.1, grams) * 10) / 10,
+                kcal: Math.round((+c.kcal || 0) * factor * 10) / 10,
+                protein: Math.round((+c.protein || 0) * factor * 10) / 10,
+                fat: Math.round((+c.fat || 0) * factor * 10) / 10,
+                carbs: Math.round((+c.carbs || 0) * factor * 10) / 10,
+                enabled: c.enabled !== false,
+                ...(c.isBase || c.id === "__base__"
+                  ? { isBase: true }
+                  : {}),
+              };
+            });
+            foodComponentGrams = new Map(
+              foodComponents.map((c) => [c.id, c.grams]),
+            );
+            foodComponentEnabled = new Map(
+              foodComponents.map((c) => [c.id, c.enabled !== false]),
+            );
+          }
+          renderFoodComponents();
+        } else {
+          foodComponents = [];
+          foodComponentGrams = new Map();
+          foodComponentEnabled = new Map();
+          renderFoodComponents();
+        }
+      }
       function openModal(
         kind,
         meal,
@@ -12479,97 +12787,7 @@
             $("#food-date").closest(".field").classList.add("hidden");
             setLabelKey($("#food-save"), "saveChanges");
             calcSnapshot();
-            let comps = entryComponents(foodToEdit);
-            if (comps && comps.length) {
-              let portions = foodPortions(foodToEdit),
-                savedProduct = findProduct(foodToEdit.name);
-              let entryHasBase = comps.some(
-                (x) => x.isBase || x.id === "__base__",
-              );
-              foodPlateMode = !entryHasBase && isPlateComponents(comps);
-              if (!entryHasBase) {
-                $("#portion-field").classList.add("hidden");
-                foodComponents = comps.map((c) => {
-                  let bowlG = +c.baseGrams > 0 ? +c.baseGrams : (+c.bowlGrams > 0 ? +c.bowlGrams : (+c.grams || 0));
-                  let bK = Number.isFinite(+c.baseKcal) ? +c.baseKcal : (+c.kcal || 0);
-                  let bP = Number.isFinite(+c.baseProtein) ? +c.baseProtein : (+c.protein || 0);
-                  let bF = Number.isFinite(+c.baseFat) ? +c.baseFat : (+c.fat || 0);
-                  let bC = Number.isFinite(+c.baseCarbs) ? +c.baseCarbs : (+c.carbs || 0);
-                  return {
-                    id: c.id,
-                    name: c.name,
-                    grams: Math.round(Math.max(0.1, bowlG) * 10) / 10,
-                    baseGrams: bowlG,
-                    baseKcal: bK,
-                    baseProtein: bP,
-                    baseFat: bF,
-                    baseCarbs: bC,
-                    kcal: bK,
-                    protein: bP,
-                    fat: bF,
-                    carbs: bC,
-                    enabled: c.enabled !== false,
-                  };
-                });
-                foodComponentGrams = new Map(
-                  foodComponents.map((c) => [c.id, c.grams]),
-                );
-                foodComponentEnabled = new Map(
-                  foodComponents.map((c) => [c.id, c.enabled !== false]),
-                );
-                let base = portionBase();
-                modalFoodPortions = foodPortions(foodToEdit) || (base > 0 && +foodToEdit.grams > 0 ? Math.round((+foodToEdit.grams / base) * 100) / 100 : 1);
-                fillPortionSelect($("#food-portions"), modalFoodPortions);
-              } else {
-                foodComponents = comps.map((c) => {
-                  if (!(c.isBase || c.id === "__base__"))
-                    return addonComponentFromEntry(c);
-                  let savedRef =
-                    savedProduct &&
-                    (savedProduct.components?.find((x) => x.id === c.id) ||
-                      savedProduct.companions?.find((x) => x.id === c.id));
-                  let grams =
-                    Number.isFinite(+c.baseGrams) && +c.baseGrams > 0
-                      ? +c.baseGrams
-                      : savedRef && +savedRef.grams > 0
-                        ? +savedRef.grams
-                        : Math.round(
-                            ((+c.grams || 0) /
-                              (+c.portion > 0 ? +c.portion : portions)) *
-                              10,
-                          ) / 10;
-                  let factor =
-                    (+c.grams || 0) > 0
-                      ? grams / c.grams
-                      : 1 / (+c.portion > 0 ? +c.portion : portions);
-                  return {
-                    id: c.id,
-                    name: c.name,
-                    grams: Math.round(Math.max(0.1, grams) * 10) / 10,
-                    kcal: Math.round((+c.kcal || 0) * factor * 10) / 10,
-                    protein: Math.round((+c.protein || 0) * factor * 10) / 10,
-                    fat: Math.round((+c.fat || 0) * factor * 10) / 10,
-                    carbs: Math.round((+c.carbs || 0) * factor * 10) / 10,
-                    enabled: c.enabled !== false,
-                    ...(c.isBase || c.id === "__base__"
-                      ? { isBase: true }
-                      : {}),
-                  };
-                });
-                foodComponentGrams = new Map(
-                  foodComponents.map((c) => [c.id, c.grams]),
-                );
-                foodComponentEnabled = new Map(
-                  foodComponents.map((c) => [c.id, c.enabled !== false]),
-                );
-              }
-              renderFoodComponents();
-            } else {
-              foodComponents = [];
-              foodComponentGrams = new Map();
-              foodComponentEnabled = new Map();
-              renderFoodComponents();
-            }
+            loadFoodEditComponents(foodToEdit);
           } else {
             editingFoodId = null;
             $("#modal-title").textContent = t("addMealTitle");
@@ -14821,6 +15039,7 @@
         "#profile-pace",
         "#product-type",
         "#pick-method",
+        "#food-method",
         "#pref-bot-side",
         "#pref-bot-frequency",
       ].forEach((id) => {
@@ -18270,11 +18489,26 @@
         }
         if (it) {
           let p = myProducts().find((x) => x.id === it.dataset.pickProduct);
-          if (p) {
-            closePick();
-            fillFood(p);
-            calcSnapshot();
+          if (!p) return;
+          closePick();
+          // Adding to a meal uses the same window as «+» in My products.
+          if (
+            modalMode === "food" &&
+            !editingFoodId &&
+            $("#modal").classList.contains("open")
+          ) {
+            let opts = {
+              meal: $("#food-meal").value,
+              date: $("#food-date").value,
+              snackId: editingSnackId,
+            };
+            openMealPicker(p, opts);
+            if ($("#pick-modal").classList.contains("open"))
+              $("#modal-close").onclick();
+            return;
           }
+          fillFood(p);
+          calcSnapshot();
         }
       };
       $("#pick-search").oninput = renderPickList;
@@ -18317,6 +18551,20 @@
           setTimeout(syncPickTotal),
         ),
       );
+      // The date picked in the add window: today, tomorrow or the diary day the
+      // window was opened for.
+      function pickDateIso() {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(pickDate)) return pickDate;
+        let d = new Date();
+        if (pickDate === "tomorrow") d.setDate(d.getDate() + 1);
+        return d.toLocaleDateString("en-CA");
+      }
+      function addPickedFood(x) {
+        return addFood({
+          ...x,
+          ...(x.meal === "snack" && pickSnackId ? { snackId: pickSnackId } : {}),
+        });
+      }
       $("#pick-add").onclick = async () => {
         // With every ingredient unchecked the saved product is added as one simple product.
         let single = pickAllPartsOff(),
@@ -18329,11 +18577,7 @@
           n = Math.round((pickTargetG / base) * 100) / 100;
         }
         if (!(n > 0)) n = 1;
-        let dStr = (() => {
-          let d = new Date();
-          if (pickDate === "tomorrow") d.setDate(d.getDate() + 1);
-          return d.toLocaleDateString("en-CA");
-        })();
+        let dStr = pickDateIso();
         let comps = single
           ? []
           : pickActiveComponents && pickActiveComponents.length
@@ -18361,7 +18605,7 @@
           let nutrients = entry;
           let plateComps = pickPlateMode ? entry.components : null,
             plateTot = plateComps ? entry : null;
-          let main = await addFood(
+          let main = await addPickedFood(
             plateTot
               ? {
                   name: p.name,
@@ -18407,7 +18651,7 @@
           })
         ) {
           let entry = pickCompanionEntry(p, n);
-          let main = await addFood({
+          let main = await addPickedFood({
             name: p.name,
             meal: pickMeal,
             grams: entry.grams,
@@ -18429,7 +18673,7 @@
             let v = $("#pick-" + k)?.value;
             return v !== "" && v != null && isFinite(+v) ? +v : fallback;
           };
-        let main = await addFood({
+        let main = await addPickedFood({
           name: p.name,
           meal: pickMeal,
           grams: Math.round((pickTargetG > 0 ? pickTargetG : base * n) * 10) / 10,
