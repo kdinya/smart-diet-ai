@@ -83,7 +83,7 @@ const { chooseProductType, test, expect, SUPABASE_URL, PASSWORD, USERS, BASE_PRE
     await expect(page.locator('#composite-modal')).toHaveCount(0);
     await expect(page.locator('#product-type-field')).toBeVisible();
     await expect(page.locator('#product-type')).toHaveValue('simple');
-    await expect(page.locator('#product-type option')).toHaveCount(5);
+    await expect(page.locator('#product-type option')).toHaveCount(4);
     await expect(page.locator('#product-composition')).toBeHidden();
     const order = await page.evaluate(() => {
       const top = (sel) => document.querySelector(sel).getBoundingClientRect().top;
@@ -506,11 +506,11 @@ test('adaptive calorie target stays below the saved profile goal', async ({ page
     await page.locator('#products-legend-btn').click();
     const modal = page.locator('#products-legend-modal');
     await expect(modal).toHaveClass(/open/);
-    await expect(modal.locator('.legend-item')).toHaveCount(17);
+    await expect(modal.locator('.legend-item')).toHaveCount(16);
     await expect(modal).toContainText('Тарілка (Мій набір)');
-    await expect(modal).toContainText('Страва + додатки');
+    await expect(modal).not.toContainText('Страва + додатки');
     await expect(modal.locator('.product-type-plate')).toHaveCount(1);
-    await expect(modal.locator('.product-type-mixed')).toHaveCount(1);
+    await expect(modal.locator('.product-type-mixed')).toHaveCount(0);
     await expect(modal).toContainText('Перевірений продукт');
     await expect(modal).toContainText('Галочка біля додатка');
     await expect(modal).not.toContainText('лише адміністратор');
@@ -534,11 +534,12 @@ test.describe('Smoke: single product editor', () => {
     { id: 'i-rice', name: 'Rice', grams: 200, kcal: 260, protein: 5, fat: 1, carbs: 56, enabled: true, plate: true },
     { id: 'i-beef', name: 'Beef', grams: 100, kcal: 250, protein: 26, fat: 15, carbs: 0, enabled: true, plate: true },
   ] };
-  const mixed = { id: 'u-mixed', name: 'Bowl with sauce', grams: 200, kcal: 410, protein: 32, fat: 5, carbs: 50, components: [
+  // An older record that stores both ingredients and add-ons: it is a dish, its add-ons stay in the data.
+  const legacyBowl = { id: 'u-legacy-bowl', name: 'Bowl with sauce', grams: 200, kcal: 410, protein: 32, fat: 5, carbs: 50, components: [
     { id: 'i-pita', name: 'Pita', grams: 100, kcal: 250, protein: 8, fat: 1, carbs: 50, enabled: true },
     { id: 'i-chicken', name: 'Chicken', grams: 100, kcal: 160, protein: 24, fat: 4, carbs: 0, enabled: true },
   ], companions: [{ id: 'u-milk', grams: 50, on: true }] };
-  const all = [apple, bread, salad, plate, mixed, butter, honey, milk];
+  const all = [apple, bread, salad, plate, legacyBowl, butter, honey, milk];
   const snapshot = (page, id) => page.evaluate((pid) => {
     const p = state.products.find((x) => x.id === pid);
     const keep = ['name', 'grams', 'kcal', 'protein', 'fat', 'carbs', 'verified', 'note', 'components', 'companions'];
@@ -548,7 +549,7 @@ test.describe('Smoke: single product editor', () => {
 
   test('every existing product opens and saves unchanged in the single editor', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: all, foods: [], weights: [] });
-    for (const product of [apple, bread, salad, plate, mixed]) {
+    for (const product of [apple, bread, salad, plate, legacyBowl]) {
       const before = await snapshot(page, product.id);
       await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), product.id);
       await expect(page.locator('#modal')).toHaveClass(/open/);
@@ -597,10 +598,10 @@ test.describe('Smoke: single product editor', () => {
     await expect(page.locator('#composite-ingredients-note')).toContainText('exactly in the grams you entered');
     await page.click('#modal-close');
 
-    await open(mixed.id);
-    await expect(type).toHaveValue('mixed');
+    await open(legacyBowl.id);
+    await expect(type).toHaveValue('dish');
     await expect(page.locator('#composite-ingredients-list .component-card')).not.toHaveCount(0);
-    await expect(page.locator('#product-companions-list .companion-row')).not.toHaveCount(0);
+    await expect(page.locator('#product-companions-field')).toBeHidden();
     await expect(page.locator('#food-kcal')).toBeHidden();
     await page.click('#modal-close');
   });
@@ -626,18 +627,22 @@ test.describe('Smoke: single product editor', () => {
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Milk' }).click();
     await expect(page.locator('#product-companions-list')).toContainText('Milk');
 
-    await chooseProductType(page, 'mixed');
-    await expect(page.locator('#confirm-modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#product-type-field .dd-opt[data-value="mixed"], #product-type option[value="mixed"]')).toHaveCount(0);
+    await chooseProductType(page, 'dish');
+    await expect(page.locator('#confirm-modal')).toHaveClass(/open/);
+    await expect(page.locator('#confirm-modal')).toContainText('add-ons (1)');
+    await page.click('#confirm-ok');
+    await expect(type).toHaveValue('dish');
     await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(4);
-    await expect(page.locator('#product-companions-list')).toContainText('Milk');
+    await expect(page.locator('#product-companions-field')).toBeHidden();
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
     expect(await page.evaluate((id) => {
       const p = state.products.find((x) => x.id === id);
-      return { components: p.components.map((c) => [c.id, c.enabled !== false]), companions: p.companions, kcal: p.kcal };
+      return { components: p.components.map((c) => [c.id, c.enabled !== false]), companions: p.companions || [], kcal: p.kcal };
     }, salad.id)).toEqual({
       components: [['i-cucumber', true], ['i-tomato', true], ['i-oil', true], ['i-cheese', false]],
-      companions: [{ id: 'u-milk', grams: 100, on: true }],
+      companions: [],
       kcal: 275,
     });
 
@@ -664,10 +669,10 @@ test.describe('Smoke: single product editor', () => {
   test('the single editor with an open composition fits a 360px screen in Ukrainian', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: all, foods: [], weights: [] });
-    for (const id of [mixed.id, bread.id]) {
+    for (const id of [legacyBowl.id, bread.id]) {
       await page.evaluate((pid) => openProductModal(state.products.find((p) => p.id === pid)), id);
       await expect(page.locator('#product-composition-body')).toBeVisible();
-      await expect(page.locator('#product-type-field .dd-btn')).toHaveText(id === mixed.id ? 'Страва + додатки' : 'Основний продукт + додатки');
+      await expect(page.locator('#product-type-field .dd-btn')).toHaveText(id === legacyBowl.id ? 'Страва за рецептом' : 'Основний продукт + додатки');
       const fit = await page.evaluate(() => {
         const modalEl = document.querySelector('#modal .modal');
         const modal = modalEl.getBoundingClientRect();
