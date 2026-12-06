@@ -696,3 +696,28 @@ test('calcProductEntry dish with entry overrides matches the recipe calculation'
   const pt = calc.calcPlateTotals(plate.components);
   assert.deepEqual([plate.grams, plate.kcal, plate.protein], [pt.grams, pt.kcal, pt.protein]);
 });
+
+test('addonsToIngredients: main product and every add-on become ingredients', () => {
+  const items = { milk: { name: 'Milk', grams: 100, kcal: 60, protein: 3, fat: 3, carbs: 5 } };
+  let n = 0;
+  const got = calc.addonsToIngredients(
+    { name: 'Coffee', grams: 150, kcal: 2, protein: 0.2, fat: 0, carbs: 0.3 },
+    [{ id: 'milk', grams: 50, on: false }, { id: 'gone', grams: 5 }],
+    (id) => items[id] || null, () => 'main' + n++, true);
+  assert.deepEqual(got.map((c) => [c.id, c.name, c.grams, c.kcal, c.enabled, c.plate]),
+    [['main0', 'Coffee', 150, 2, true, true], ['milk', 'Milk', 50, 30, false, true]]);
+});
+
+test('ingredientsToAddons: first checked ingredient is the main product, the rest are add-ons', () => {
+  const saved = { beet: { id: 'beet', name: 'Beet', grams: 100, kcal: 40 } };
+  let n = 0;
+  const got = calc.ingredientsToAddons([
+    { id: 'x1', name: 'Mayo', grams: 20, kcal: 130, enabled: false },
+    { id: 'x2', name: 'Potato', grams: 60, kcal: 50, protein: 1, fat: 0, carbs: 11, enabled: true },
+    { id: 'x3', name: 'beet', grams: 30, kcal: 12, enabled: true },
+  ], (id) => saved[id] || null, (name) => Object.values(saved).find((p) => p.name.toLowerCase() === name.toLowerCase()) || null, () => 'new' + n++);
+  assert.deepEqual(got.main, { name: 'Potato', grams: 60, kcal: 50, protein: 1, fat: 0, carbs: 11 });
+  assert.deepEqual(got.companions, [{ id: 'new0', grams: 20, on: false }, { id: 'beet', grams: 30, on: true }]);
+  assert.equal(got.created.length, 1);
+  assert.deepEqual([got.created[0].name, got.created[0].grams, got.created[0].kcal], ['Mayo', 20, 130]);
+});

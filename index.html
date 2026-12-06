@@ -3820,14 +3820,14 @@
                 <option value="simple" data-i18n="productTypeSimple">
                   Simple product
                 </option>
-                <option value="dish" data-i18n="compositionMethodDish">
-                  Recipe dish
-                </option>
                 <option value="addons" data-i18n="compositionMethodAddons">
                   Main product + add-ons
                 </option>
                 <option value="plate" data-i18n="compositionMethodPlate">
                   Plate
+                </option>
+                <option value="dish" data-i18n="compositionMethodDish">
+                  Recipe dish
                 </option>
               </select>
               <p class="field-hint product-type-hint" id="product-type-hint"></p>
@@ -8054,9 +8054,13 @@
           })
           .filter(Boolean);
       }
+      // Add-ons made from recipe ingredients that have no saved product yet, kept
+      // until the product is saved (then they are saved to My products) or closed.
+      let pendingAddonProducts = new Map();
       function companionProduct(id) {
         return (
           (catalogAddonSnap && catalogAddonSnap.get(id)) ||
+          pendingAddonProducts.get(id) ||
           state.products.find((x) => x.id === id) ||
           catalogProducts.find((x) => x.id === id)
         );
@@ -8077,7 +8081,7 @@
             })
           : "simple";
       }
-      const PRODUCT_TYPES = ["simple", "dish", "addons", "plate"],
+      const PRODUCT_TYPES = ["simple", "addons", "plate", "dish"],
         PRODUCT_TYPE_HINTS = {
           simple: "productTypeSimpleDesc",
           dish: "compositionMethodDishDesc",
@@ -8129,6 +8133,14 @@
           select.value = productType;
           return;
         }
+        // Add-on product <-> recipe or plate: the parts are converted, nothing is lost.
+        let convert =
+          (productTypeHasAddons(productType) && productTypeHasIngredients(next)) ||
+          (productTypeHasIngredients(productType) && productTypeHasAddons(next));
+        if (convert) {
+          convertProductParts(next);
+          return;
+        }
         let lost = [];
         if (!productTypeHasIngredients(next) && currentCompositeIngredients.length)
           lost.push(
@@ -8157,6 +8169,55 @@
         renderCompositeIngredients();
         updateCompositeSummary();
         renderProductCompanions();
+      }
+      function convertProductParts(next) {
+        let v = CALC_IDS.map((id) => +$("#" + id).value || 0);
+        if (productTypeHasIngredients(next)) {
+          let main = {
+            name: $("#food-name").value.trim() || t("mainProductLabel"),
+            grams: v[0],
+            kcal: v[1],
+            protein: v[2],
+            fat: v[3],
+            carbs: v[4],
+          };
+          currentCompositeIngredients = addonsToIngredients(
+            main,
+            editingCompanions,
+            companionProduct,
+            () => crypto.randomUUID(),
+            next === "plate",
+          );
+          editingCompanions = [];
+        } else {
+          // The product being edited is never its own add-on.
+          let notSelf = (x) => (x && x.id !== editingProductId ? x : null),
+            r = ingredientsToAddons(
+              currentCompositeIngredients,
+              (id) => notSelf(companionProduct(id)),
+              (n) => notSelf(findProduct(n)),
+              () => crypto.randomUUID(),
+            );
+          r.created.forEach((item) => {
+            if (isEditingCatalogProduct) {
+              if (!catalogAddonSnap) catalogAddonSnap = new Map();
+              catalogAddonSnap.set(item.id, { id: item.id, ...companionSnapshot(item) });
+            } else pendingAddonProducts.set(item.id, item);
+          });
+          if (r.main)
+            [r.main.grams, r.main.kcal, r.main.protein, r.main.fat, r.main.carbs].forEach(
+              (x, i) => ($("#" + CALC_IDS[i]).value = x),
+            );
+          editingCompanions = r.companions;
+          currentCompositeIngredients = [];
+        }
+        openCompanions.clear();
+        productType = next;
+        renderProductComposition();
+        renderCompositeIngredients();
+        updateCompositeSummary();
+        renderProductCompanions();
+        calcSnapshot();
       }
       function stashProductForm() {
         let note = $("#product-note-input");
@@ -11589,6 +11650,7 @@
           productType = restore.type;
           openCompanions = new Set(restore.open);
         } else {
+          pendingAddonProducts = new Map();
           currentCompositeIngredients = p
             ? productComponents(p).map((c) => ({ ...c }))
             : [];
@@ -11608,6 +11670,7 @@
         calcSnapshot();
       }
       function closeProductEditor() {
+        pendingAddonProducts = new Map();
         isEditingCatalogProduct = false;
         editingCatalogProductId = null;
         catalogAddonSnap = null;
@@ -11951,6 +12014,14 @@
               ? { components: [] }
               : {}),
           };
+        // Add-ons made from former ingredients are saved to My products first.
+        for (let c of savedCompanions) {
+          let extra = pendingAddonProducts.get(c.id);
+          if (!extra || state.products.some((x) => x.id === c.id)) continue;
+          if (!putProduct({ ...extra }))
+            return toast(t("productSaveFailed").replace("{name}", extra.name));
+        }
+        pendingAddonProducts = new Map();
         if (!putProduct(item))
           return toast(t("productSaveFailed").replace("{name}", name));
         window.nutritionBot?.success();

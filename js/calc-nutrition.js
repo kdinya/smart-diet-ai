@@ -471,6 +471,80 @@ function foldAddonsIntoRecipe(product, lookup) {
   return next;
 }
 
+// --- Switching the type of a product in the editor ---
+// Add-on product -> recipe or plate: the main product (its own fields) and every add-on
+// become ingredients; an add-on keeps its grams, nutrition scaled to them, and its
+// checkbox state. main: { name, grams, kcal, protein, fat, carbs } of the main product.
+function addonsToIngredients(main, companions, lookup, newId, plate) {
+  let list = [],
+      find = typeof lookup === 'function' ? lookup : () => null,
+      makeId = typeof newId === 'function' ? newId : () => 'main-' + Date.now();
+  if (main && +main.grams > 0) {
+    list.push({
+      id: makeId(), name: String(main.name || '').slice(0, 120),
+      grams: roundToTenth(+main.grams),
+      kcal: +main.kcal || 0, protein: +main.protein || 0,
+      fat: +main.fat || 0, carbs: +main.carbs || 0,
+      enabled: true
+    });
+  }
+  (companions || []).forEach(c => {
+    if (!c || typeof c.id !== 'string' || list.some(x => x.id === c.id)) return;
+    let src = find(c.id);
+    if (!src) return;
+    let base = +src.grams > 0 ? +src.grams : 100,
+        n = scaleNutrients(src, base, +c.grams > 0 ? +c.grams : base);
+    list.push({
+      id: c.id, name: String(src.name || '').slice(0, 120),
+      grams: n.grams, kcal: n.kcal, protein: n.protein, fat: n.fat, carbs: n.carbs,
+      enabled: c.on !== false
+    });
+  });
+  return withPlateFlag(list, plate === true);
+}
+
+// Recipe or plate -> add-on product: the first checked ingredient (or the first one)
+// becomes the main product, every other ingredient becomes an add-on with the same grams
+// and checkbox state. An add-on must point to a saved product: an ingredient is matched
+// by its id, then by its name; one with no saved product is returned in `created`
+// as a new product (its own values) that the caller saves together with the product.
+function ingredientsToAddons(components, lookup, findByName, newId) {
+  let list = (components || []).filter(c => c && typeof c === 'object' && +c.grams > 0),
+      find = typeof lookup === 'function' ? lookup : () => null,
+      byName = typeof findByName === 'function' ? findByName : () => null,
+      makeId = typeof newId === 'function' ? newId : () => 'p-' + Date.now() + Math.random(),
+      mainIdx = list.findIndex(c => c.enabled !== false);
+  if (mainIdx < 0) mainIdx = 0;
+  let m = list[mainIdx],
+      main = m ? {
+        name: String(m.name || ''), grams: roundToTenth(+m.grams),
+        kcal: +m.kcal || 0, protein: +m.protein || 0, fat: +m.fat || 0, carbs: +m.carbs || 0
+      } : null,
+      companions = [],
+      created = [];
+  list.forEach((c, i) => {
+    if (i === mainIdx) return;
+    let key = String(c.name || '').trim().toLowerCase(),
+        src = (typeof c.id === 'string' && find(c.id)) || byName(c.name) ||
+          created.find(x => x.name.trim().toLowerCase() === key);
+    if (!src) {
+      src = {
+        id: makeId(), name: String(c.name || '').trim().slice(0, 120),
+        grams: roundToTenth(+c.grams), kcal: +c.kcal || 0, protein: +c.protein || 0,
+        fat: +c.fat || 0, carbs: +c.carbs || 0
+      };
+      created.push(src);
+    }
+    let same = companions.find(x => x.id === src.id),
+        grams = Math.round(+c.grams * 100) / 100;
+    if (same) {
+      same.grams = Math.round((same.grams + grams) * 100) / 100;
+      same.on = same.on || c.enabled !== false;
+    } else companions.push({ id: src.id, grams, on: c.enabled !== false });
+  });
+  return { main, companions: companions.slice(0, 30), created };
+}
+
 // --- One entry calculation for every product kind ---
 // Growing parts (the main product of an add-on product, recipe ingredients) follow the
 // portions; fixed parts (add-ons, plate ingredients) count exactly their own grams.
@@ -655,6 +729,8 @@ if (typeof window !== 'undefined') {
   window.productKindHasCompanions = productKindHasCompanions;
   window.productKindIsCompositeDish = productKindIsCompositeDish;
   window.foldAddonsIntoRecipe = foldAddonsIntoRecipe;
+  window.addonsToIngredients = addonsToIngredients;
+  window.ingredientsToAddons = ingredientsToAddons;
   window.calcProductEntry = calcProductEntry;
   window.scaleNutrients = scaleNutrients;
   window.scaleComponentGrams = scaleComponentGrams;
@@ -691,6 +767,8 @@ if (typeof module !== 'undefined' && module.exports) {
     productKindHasCompanions,
     productKindIsCompositeDish,
     foldAddonsIntoRecipe,
+    addonsToIngredients,
+    ingredientsToAddons,
     calcProductEntry,
     scaleNutrients,
     scaleComponentGrams,
