@@ -310,8 +310,9 @@ test.describe('Smoke: shared product catalog', () => {
     await card.locator('[data-edit-catalog-product]').click();
     const ingredient = page.locator('#composite-ingredients-list .component-card');
     await expect(ingredient).toHaveCount(1);
-    await chooseProductType(page, 'simple');
+    await chooseProductType(page, 'addons');
     await expect(page.locator('#food-kcal')).toHaveValue('118');
+    await expect(page.locator('#product-companions-list .companion-row')).toHaveCount(0);
     await page.locator('#food-save').click();
     await expect(page.locator('.toast-msg').last()).toContainText(await page.evaluate(() => toastT('catalogUpdatedSuccess').replace('{name}', 'Yogurt Bowl')));
     const saved = backend.tables.catalog_products.find((product) => product.id === 'cat-composite-2');
