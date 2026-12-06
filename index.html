@@ -3866,6 +3866,7 @@
                   </div>
                   <span class="food-choice-arrow" aria-hidden="true">›</span>
                 </button>
+                <button type="button" class="btn small ghost hidden" id="product-main-cancel" data-i18n="cancel">Cancel</button>
               </div>
               <div class="product-main-chosen hidden" id="product-main-chosen">
                 <strong class="main-product-name" id="product-main-chosen-name"></strong
@@ -4066,7 +4067,7 @@
             <div class="field hidden" id="food-components-field">
               <p
                 class="field-hint companion-portion-note"
-                data-i18n="companionPortionNote"
+                data-i18n="compositionMethodDishDesc"
                 style="
                   margin: 4px 0 10px;
                   padding: 8px 12px;
@@ -4100,7 +4101,7 @@
                     <p
                       class="field-hint companion-portion-note"
                       id="composite-ingredients-note"
-                      data-i18n="companionPortionNote"
+                      data-i18n="compositionMethodDishDesc"
                       style="
                         margin: 4px 0 10px;
                         padding: 8px 12px;
@@ -4138,7 +4139,7 @@
               <p
                 class="field-hint companion-portion-note hidden"
                 id="product-companions-note"
-                data-i18n="companionFixedNote"
+                data-i18n="compositionMethodAddonsDesc"
                 style="
                   margin: 4px 0 10px;
                   padding: 8px 12px;
@@ -4760,7 +4761,7 @@
             <p
               class="field-hint companion-portion-note"
               id="pick-components-note"
-              data-i18n="companionPortionNote"
+              data-i18n="compositionMethodDishDesc"
               style="
                 margin: 4px 0 10px;
                 padding: 8px 12px;
@@ -4779,7 +4780,7 @@
             <label id="pick-companions-title" class="muted"></label>
             <p
               class="field-hint companion-portion-note"
-              data-i18n="companionFixedNote"
+              data-i18n="compositionMethodAddonsDesc"
               style="
                 margin: 4px 0 10px;
                 padding: 8px 12px;
@@ -6320,11 +6321,13 @@
               "Importing a backup now keeps dish ingredients, add-ons, verified marks and entry breakdowns.",
               "A product shared with a friend now arrives with its add-ons and correct totals.",
               "After an app update, windows no longer show untranslated labels or old styles until a reload.",
+              "Switching a product with add-ons to a plate or a recipe dish no longer loses its main product.",
             ],
             uk: [
               "Імпорт резервної копії тепер зберігає інгредієнти страв, додатки, позначки перевірки та склад записів.",
               "Продукт, надісланий другу, тепер приходить разом із додатками й правильними підсумками.",
               "Після оновлення застосунку вікна більше не показують неперекладені підписи чи старі стилі до перезавантаження.",
+              "Зміна типу продукту з додатками на тарілку чи страву за рецептом більше не губить основний продукт.",
             ],
           },
           improved: {
@@ -6340,7 +6343,8 @@
               "In the product window, add-ons can be switched on or off with a checkbox; only checked add-ons count in the product totals and in My products.",
               "In the product window, a recipe dish shows its totals per 100 g, a plate shows the totals of the grams entered, and a product with add-ons shows the main product, the add-ons and the overall total separately.",
               "A new product starts as a simple product, which can be chosen like any other type; switching to it hides the ingredients or add-ons without deleting them until you save. When adding to a meal, unchecking every ingredient or add-on adds the product as one simple product.",
-              "For a product with add-ons, first choose the main product from My products or enter it by hand, then add the add-ons.",
+              "For a product with add-ons, first choose the main product from My products or enter it by hand, then add the add-ons; changing the main product can be cancelled, the list shows all your products, and the product name stays as you typed it.",
+              "Each product type now has one description, shown the same way when creating or editing a product and when adding it to a meal; the recipe dish has a new icon.",
               "Adding a product to a meal now opens the same window everywhere, with the meal and day already chosen; when editing a meal entry with add-ons or ingredients, its type can be changed and the entry is recounted.",
               "Improved minor interface details in the product window.",
             ],
@@ -6356,7 +6360,8 @@
               "У вікні продукту додатки можна вмикати й вимикати галочкою; у підсумках продукту й у «Моїх продуктах» враховуються лише позначені додатки.",
               "У вікні продукту страва за рецептом показує підсумок на 100 г, тарілка — підсумок введених грамів, а продукт із додатками — окремо основний продукт, додатки й загальний підсумок.",
               "Новий продукт створюється як «Простий продукт», який можна вибрати як будь-який інший тип; перемикання на нього ховає інгредієнти чи додатки, не видаляючи їх до збереження. Під час додавання в прийом їжі, якщо зняти галочки з усіх складників чи додатків, продукт додається як один простий продукт.",
-              "Для продукту з додатками спочатку вибирається основний продукт із «Моїх продуктів» або вводиться вручну, а потім додаються додатки.",
+              "Для продукту з додатками спочатку вибирається основний продукт із «Моїх продуктів» або вводиться вручну, а потім додаються додатки; зміну основного продукту можна скасувати, у списку показано всі твої продукти, а введена назва продукту не змінюється.",
+              "Кожен тип продукту тепер має один опис, однаковий під час створення чи редагування продукту й додавання його в прийом їжі; страва за рецептом має нову іконку.",
               "Додавання продукту в прийом їжі тепер відкриває однакове вікно звідусіль, з уже вибраними прийомом їжі й днем; під час редагування запису з додатками чи інгредієнтами можна змінити його тип, і запис перераховується.",
               "Покращено дрібні деталі інтерфейсу у вікні продукту.",
             ],
@@ -7821,19 +7826,22 @@
       function compositeProductBadge(p) {
         let kind = productKindOf(p);
         if (!productKindHasComponents(kind)) return "";
-        let bowl = '<path d="M2 14h20c0 3.4-4.5 5.8-10 5.8S2 17.4 2 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.6" cy="11" r="2.3" fill="currentColor"/><circle cx="12.3" cy="9.6" r="2.8" fill="currentColor"/>';
         if (kind === "plate")
           return `<svg class="product-is-composite product-type-plate" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="${t("compositionMethodPlate")}" title="${t("compositionMethodPlate")}"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/><path d="M2.5 3v18M1 3v4.5c0 1 .7 1.6 1.5 1.6S4 8.5 4 7.5V3M21.5 21V3c-1.6 1.2-2.2 3.6-2.2 7h2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-        return `<svg class="product-is-composite product-type-dish" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="${t("compositeProductBadge")}" title="${t("compositeProductBadge")}">${bowl}<path d="M15.3 12c.1-3.3 2.1-5.5 5.4-6.1-.1 3.3-2.1 5.6-5.4 6.1z" fill="currentColor"/></svg>`;
+        return `<svg class="product-is-composite product-type-dish" viewBox="0 0 24 24" width="16" height="16" role="img" aria-label="${t("compositeProductBadge")}" title="${t("compositeProductBadge")}"><path d="M4.5 11h15v6a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3z" fill="currentColor"/><path d="M3 9h18M10 6.5h4M4.5 13H2.5M19.5 13h2M9 4.5c0-.9.8-1.2.8-2M14.2 4.5c0-.9.8-1.2.8-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
       }
+      // One description per product type, the same as under the type selector.
       function setPlateNote(el, plate) {
         if (!el) return;
-        let key = plate ? "plateNote" : "companionPortionNote";
+        let key = plate ? "compositionMethodPlateDesc" : "compositionMethodDishDesc";
         el.dataset.i18n = key;
         el.textContent = t(key);
       }
       function syncCompositePlateNote() {
-        setPlateNote($("#composite-ingredients-note"), productType === "plate");
+        let note = $("#composite-ingredients-note");
+        setPlateNote(note, productType === "plate");
+        // The product editor already describes the type under its selector.
+        note?.classList.add("hidden");
       }
       function nutritionSummaryRow(label, tot, row = "") {
         let r = (v) => Math.round((+v || 0) * 10) / 10;
@@ -8164,6 +8172,7 @@
       let productType = "simple",
         editorMainValue = "",
         productMainSet = false,
+        productMainChanging = false,
         productFormStash = null;
       function productMainFilled() {
         return CALC_IDS.slice(1).some((id) => $("#" + id).value.trim() !== "");
@@ -8180,6 +8189,10 @@
         let addons = shown === "addons";
         $("#product-main-block").classList.toggle("hidden", !addons);
         $("#product-main-choice").classList.toggle("hidden", productMainSet);
+        $("#product-main-cancel").classList.toggle(
+          "hidden",
+          productMainSet || !productMainChanging,
+        );
         $("#product-main-chosen").classList.toggle("hidden", !productMainSet);
         $("#product-main-chosen-name").textContent = editorMainName();
         $("#food-fields").classList.toggle(
@@ -8351,14 +8364,14 @@
         if (productTypeHasIngredients(next)) {
           // The main product becomes an ingredient only once its name, grams,
           // calories and macros are all entered.
-          let mainName = editorMainName(),
-            hasMain =
-              Boolean(mainName) &&
-              v[0] > 0 &&
-              CALC_IDS.slice(1).every((id) => $("#" + id).value.trim() !== "");
+          // The main product becomes an ingredient once it is picked from My
+          // products or any of its calories and macros is entered; a value left
+          // empty counts as 0, so a filled-in main product is never lost.
+          let mainName = editorMainName() || t("mainProductLabel"),
+            hasMain = Boolean(editorMainValue.trim()) || productMainFilled();
           let main = hasMain ? {
             name: mainName,
-            grams: v[0],
+            grams: v[0] > 0 ? v[0] : 100,
             kcal: v[1],
             protein: v[2],
             fat: v[3],
@@ -8394,6 +8407,7 @@
             );
             editorMainValue = r.main.name;
             productMainSet = true;
+            productMainChanging = false;
           }
           editingCompanions = r.companions;
           currentCompositeIngredients = [];
@@ -8422,6 +8436,7 @@
           name: $("#food-name").value,
           mainName: editorMainValue,
           mainSet: productMainSet,
+          mainChanging: productMainChanging,
           values: CALC_IDS.map((id) => $("#" + id).value),
           verified: $("#product-verified").checked,
           note: note.value,
@@ -8674,7 +8689,7 @@
       function renderProductCompanions() {
         $("#product-companions-note")?.classList.toggle(
           "hidden",
-          !editingCompanions.length,
+          modalMode === "product" || !editingCompanions.length,
         );
         companionToggles = new Map(
           editingCompanions.map((c) => [c.id, c.on !== false]),
@@ -9115,36 +9130,41 @@
         }),
       );
       // The main product of an add-on product: copied from My products or typed in.
+      // Its values are copied, so every saved product can be the main one, the
+      // product being edited included. The product name stays as the user typed it.
       $("#product-main-pick").onclick = () => {
         if (modalMode !== "product") return;
-        let self = editingProductId;
-        openCompanionPicker(
-          (id) => {
-            let p = companionProduct(id);
-            closePick();
-            if (!p || id === self) return;
-            [p.grams, p.kcal, p.protein, p.fat, p.carbs].forEach(
-              (x, i) => ($("#" + CALC_IDS[i]).value = calcFmt(CALC_KEYS[i], +x || 0)),
-            );
-            if (!$("#food-name").value.trim()) $("#food-name").value = p.name;
-            editorMainValue = String(p.name || "").slice(0, 120);
-            productMainSet = true;
-            renderProductComposition();
-            renderProductCompanions();
-            calcSnapshot();
-          },
-          [self, ...editingCompanions.map((c) => c.id)],
-        );
+        openCompanionPicker((id) => {
+          let p = companionProduct(id);
+          closePick();
+          if (!p) return;
+          [p.grams, p.kcal, p.protein, p.fat, p.carbs].forEach(
+            (x, i) => ($("#" + CALC_IDS[i]).value = calcFmt(CALC_KEYS[i], +x || 0)),
+          );
+          editorMainValue = String(p.name || "").slice(0, 120);
+          productMainSet = true;
+          productMainChanging = false;
+          renderProductComposition();
+          renderProductCompanions();
+          calcSnapshot();
+        }, []);
       };
       $("#product-main-manual").onclick = () => {
         editorMainValue = "";
         productMainSet = true;
+        productMainChanging = false;
         renderProductComposition();
         renderProductCompanions();
         $("#food-grams").focus();
       };
       $("#product-main-change").onclick = () => {
         productMainSet = false;
+        productMainChanging = true;
+        renderProductComposition();
+      };
+      $("#product-main-cancel").onclick = () => {
+        productMainSet = true;
+        productMainChanging = false;
         renderProductComposition();
       };
       $("#product-companion-add").onclick = () => {
@@ -9822,10 +9842,10 @@
         let noteEl = el.querySelector(".companion-portion-note");
         if (noteEl) {
           let nk = hasBase
-            ? "companionFixedNote"
+            ? "compositionMethodAddonsDesc"
             : foodPlateMode
-              ? "plateNote"
-              : "companionPortionNote";
+              ? "compositionMethodPlateDesc"
+              : "compositionMethodDishDesc";
           noteEl.dataset.i18n = nk;
           noteEl.textContent = t(nk);
         }
@@ -12092,6 +12112,7 @@
         fillFood(p || { grams: 100 });
         editorMainValue = p && typeof p.mainName === "string" ? p.mainName : "";
         productMainSet = Boolean(p);
+        productMainChanging = false;
         productHiddenType = null;
         editingCompanions = productCompanions(p || {});
         if (restore) {
@@ -12103,6 +12124,7 @@
           $("#food-name").value = restore.name;
           editorMainValue = restore.mainName || "";
           productMainSet = !!restore.mainSet;
+          productMainChanging = !!restore.mainChanging;
           CALC_IDS.forEach((id, i) => ($("#" + id).value = restore.values[i]));
           $("#product-verified").checked = restore.verified;
           $("#product-note-input").value = restore.note;
