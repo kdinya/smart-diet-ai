@@ -3818,6 +3818,7 @@
               <label for="product-type" data-i18n="productTypeLabel"
                 >Product type</label
               ><select id="product-type">
+                <option value="" hidden>&nbsp;</option>
                 <option value="addons" data-i18n="compositionMethodAddons">
                   Main product + add-ons
                 </option>
@@ -3829,6 +3830,15 @@
                 </option>
               </select>
               <p class="field-hint product-type-hint" id="product-type-hint"></p>
+            </div>
+            <div class="field hidden" id="product-main-field">
+              <label for="product-main-name" data-i18n="productMainNameLabel"
+                >Main product name</label
+              ><input
+                id="product-main-name"
+                maxlength="120"
+                autocomplete="off"
+              />
             </div>
             <div class="field hidden" id="product-calc-field">
               <div class="form-row" id="product-calc-buttons" style="gap: 8px">
@@ -7741,7 +7751,7 @@
             let r1 = (v) => Math.round(v * 10) / 10,
               baseComp = {
                 id: "__base__",
-                name: p.name,
+                name: productMainName(p),
                 grams: r1(baseG * n),
                 kcal: Math.round((+p.kcal || 0) * n * 10) / 10,
                 protein: r1((+p.protein || 0) * n),
@@ -8111,7 +8121,28 @@
           plate: "compositionMethodPlateDesc",
         };
       let productType = "addons",
+        productAddonsChosen = false,
         productFormStash = null;
+      // A product without add-ons that the user has not marked as an add-on product
+      // shows an empty type: it is a simple product.
+      function productTypeShown() {
+        return productType === "addons" &&
+          !editingCompanions.length &&
+          !productAddonsChosen
+          ? ""
+          : productType;
+      }
+      function syncProductTypeSelect() {
+        let select = $("#product-type"),
+          shown = productTypeShown();
+        if (!select) return shown;
+        if (select.value !== shown) select.value = shown;
+        $("#product-type-hint").textContent = t(
+          shown ? PRODUCT_TYPE_HINTS[shown] : "productTypeSimpleHint",
+        );
+        $("#product-main-field").classList.toggle("hidden", shown !== "addons");
+        return shown;
+      }
       function productTypeHasIngredients(type) {
         return type === "dish" || type === "plate";
       }
@@ -8122,11 +8153,10 @@
         let section = $("#product-composition");
         if (!section) return;
         let dish = productTypeHasIngredients(productType),
-          addons = productTypeHasAddons(productType),
-          select = $("#product-type");
+          addons = productTypeHasAddons(productType);
         $("#product-type-field").classList.remove("hidden");
-        if (select.value !== productType) select.value = productType;
-        $("#product-type-hint").textContent = t(PRODUCT_TYPE_HINTS[productType]);
+        syncProductTypeSelect();
+        syncProductMainPlaceholder();
         section.classList.toggle("hidden", !dish && !addons);
         $("#product-composition-dish").classList.toggle("hidden", !dish);
         let companionsField = $("#product-companions-field");
@@ -8147,12 +8177,18 @@
           section.after(companionsField);
         section?.classList.add("hidden");
         $("#product-type-field")?.classList.add("hidden");
+        $("#product-main-field")?.classList.add("hidden");
         $("#food-fields")?.classList.remove("product-derived");
       }
       async function chooseProductType(next) {
+        if (next === "addons" && productType === "addons") {
+          productAddonsChosen = true;
+          syncProductTypeSelect();
+          return;
+        }
         let select = $("#product-type");
         if (!PRODUCT_TYPES.includes(next) || next === productType) {
-          select.value = productType;
+          syncProductTypeSelect();
           return;
         }
         // The main product is never lost when the type changes.
@@ -8162,7 +8198,7 @@
         if (fromIng && !toIng && currentCompositeIngredients.length) {
           let mainId = await chooseMainIngredient(next);
           if (mainId === null) {
-            select.value = productType;
+            syncProductTypeSelect();
             return;
           }
           convertProductParts(next, mainId);
@@ -8194,10 +8230,11 @@
             ? t(next === "plate" ? "compositionSwitchToPlate" : "compositionSwitchToDish")
             : "";
         if (message && !(await askConfirm(message, t("compositionSwitchOk")))) {
-          select.value = productType;
+          syncProductTypeSelect();
           return;
         }
         productType = next;
+        productAddonsChosen = next === "addons";
         renderProductComposition();
         renderCompositeIngredients();
         updateCompositeSummary();
@@ -8223,15 +8260,15 @@
       function convertProductParts(next, mainId) {
         let v = CALC_IDS.map((id) => +$("#" + id).value || 0);
         if (productTypeHasIngredients(next)) {
-          // A new product with nothing entered has no main product yet.
-          let hasMain =
-            v[0] > 0 &&
-            ((productTypeHasAddons(productType) && editingCompanions.length) ||
-              editingProductId ||
-              isEditingCatalogProduct ||
-              v.slice(1).some((x) => x > 0));
+          // The main product becomes an ingredient only once its name, grams,
+          // calories and macros are all entered.
+          let mainName = editorMainName(),
+            hasMain =
+              Boolean(mainName) &&
+              v[0] > 0 &&
+              CALC_IDS.slice(1).every((id) => $("#" + id).value.trim() !== "");
           let main = hasMain ? {
-            name: $("#food-name").value.trim() || t("mainProductLabel"),
+            name: mainName,
             grams: v[0],
             kcal: v[1],
             protein: v[2],
@@ -8262,26 +8299,45 @@
               catalogAddonSnap.set(item.id, { id: item.id, ...companionSnapshot(item) });
             } else pendingAddonProducts.set(item.id, item);
           });
-          if (r.main)
+          if (r.main) {
             [r.main.grams, r.main.kcal, r.main.protein, r.main.fat, r.main.carbs].forEach(
               (x, i) => ($("#" + CALC_IDS[i]).value = x),
             );
+            $("#product-main-name").value = r.main.name;
+          }
           editingCompanions = r.companions;
           currentCompositeIngredients = [];
         }
         openCompanions.clear();
         productType = next;
+        productAddonsChosen = next === "addons";
         renderProductComposition();
         renderCompositeIngredients();
         updateCompositeSummary();
         renderProductCompanions();
         calcSnapshot();
       }
+      // The main product of an add-on product: its own name, else the product name.
+      function editorMainName() {
+        return (
+          $("#product-main-name").value.trim() || $("#food-name").value.trim()
+        ).slice(0, 120);
+      }
+      function syncProductMainPlaceholder() {
+        let input = $("#product-main-name");
+        if (input)
+          input.placeholder =
+            $("#food-name").value.trim() || t("productMainNamePlaceholder");
+      }
+      function mainNameHtml(name) {
+        return `<strong class="main-product-name">${esc(name || t("mainProductLabel"))}</strong>`;
+      }
       function stashProductForm() {
         let note = $("#product-note-input");
         productFormStash = {
           title: $("#modal-title").textContent,
           name: $("#food-name").value,
+          mainName: $("#product-main-name").value,
           values: CALC_IDS.map((id) => $("#" + id).value),
           verified: $("#product-verified").checked,
           note: note.value,
@@ -8292,6 +8348,7 @@
           catalogAddonSnap,
           companions: editingCompanions.map((c) => ({ ...c })),
           type: productType,
+          addonsChosen: productAddonsChosen,
           open: new Set(openCompanions),
           scroll: $("#modal .modal")?.scrollTop || 0,
         };
@@ -8368,7 +8425,7 @@
           main[k] = +$("#" + CALC_IDS[i]).value || 0;
           all[k] = main[k] + add[k];
         });
-        return `<div class="companion-summary companion-breakdown" data-addons-breakdown>${nutritionSummaryRow(t("mainProductLabel"), main, "main")}${nutritionSummaryRow(t("companionsTotal"), add, "addons")}${nutritionSummaryRow(t("entryTotalLabel"), all, "total")}</div>`;
+        return `<div class="companion-summary companion-breakdown" data-addons-breakdown>${nutritionSummaryRow(mainNameHtml(editorMainName()), main, "main")}${nutritionSummaryRow(t("companionsTotal"), add, "addons")}${nutritionSummaryRow(t("entryTotalLabel"), all, "total")}</div>`;
       }
       function updateCompanionsSummary(fieldId, items) {
         let el = $(fieldId);
@@ -8538,6 +8595,7 @@
         companionToggles = new Map(
           editingCompanions.map((c) => [c.id, c.on !== false]),
         );
+        if (modalMode === "product") syncProductTypeSelect();
         let label = $("#product-companions-field label");
         label.textContent = t("companionsLabel");
         label.classList.remove("hidden");
@@ -8854,15 +8912,22 @@
           tc += +c.carbs || 0;
         });
         let noteVal = src.note.trim().slice(0, 2000),
-          plate = src.plate;
+          plate = src.plate,
+          // A recipe dish is stored per 100 g of the dish; a plate keeps its totals.
+          totals =
+            !plate && tg > 0
+              ? scaleNutrients({ kcal: tk, protein: tp, fat: tf, carbs: tc }, tg, 100)
+              : {
+                  grams: Math.round(tg * 10) / 10,
+                  kcal: Math.round(tk),
+                  protein: Math.round(tp * 10) / 10,
+                  fat: Math.round(tf * 10) / 10,
+                  carbs: Math.round(tc * 10) / 10,
+                };
         if (src.catalogId) {
           let updated = {
             name,
-            grams: Math.round(tg * 10) / 10,
-            kcal: Math.round(tk),
-            protein: Math.round(tp * 10) / 10,
-            fat: Math.round(tf * 10) / 10,
-            carbs: Math.round(tc * 10) / 10,
+            ...totals,
             verified: src.verified,
             note: noteVal || "",
             components: currentCompositeIngredients.map((c) => ({
@@ -8929,11 +8994,7 @@
         let item = {
           id: src.editingId || crypto.randomUUID(),
           name: targetName,
-          grams: Math.round(tg * 10) / 10,
-          kcal: Math.round(tk),
-          protein: Math.round(tp * 10) / 10,
-          fat: Math.round(tf * 10) / 10,
-          carbs: Math.round(tc * 10) / 10,
+          ...totals,
           verified: src.verified,
           ...(noteVal ? { note: noteVal } : {}),
           components: currentCompositeIngredients.map((c) => ({
@@ -8961,6 +9022,14 @@
         toast(toastT("productSaved").replace("{name}", targetName));
         return true;
       }
+      ["#food-name", "#product-main-name"].forEach((sel) =>
+        $(sel).addEventListener("input", () => {
+          if (modalMode !== "product") return;
+          syncProductMainPlaceholder();
+          let row = $("#product-companions-field [data-row=\"main\"] .companion-summary-label");
+          if (row) row.innerHTML = mainNameHtml(editorMainName()) + ":";
+        }),
+      );
       $("#product-companion-add").onclick = () => {
         if (modalMode === "product") {
           let self = editingProductId;
@@ -9469,7 +9538,7 @@
             : b.grams,
           f = (+b.grams || 0) > 0 ? g / b.grams : 1,
           r = (v) => Math.round(v * 10) / 10;
-        return `<div class="component-card food-main-card" data-food-main><span class="companion-name">${esc(t("mainProductLabel"))}: ${esc(b.name || "")}</span><div class="companion-nutrition"><span class="companion-grams">${r(g * n)} ${t("g")}</span> · <span class="companion-kcal"><strong>${Math.round((+b.kcal || 0) * f * n)}</strong> ${t("kcal")}</span> · <span class="companion-macros">${t("proteinShort")} ${r((+b.protein || 0) * f * n)} · ${t("fatShort")} ${r((+b.fat || 0) * f * n)} · ${t("carbsShort")} ${r((+b.carbs || 0) * f * n)} ${t("g")}</span></div></div>`;
+        return `<div class="component-card food-main-card" data-food-main><span class="companion-name">${mainNameHtml(b.name)}</span><div class="companion-nutrition"><span class="companion-grams">${r(g * n)} ${t("g")}</span> · <span class="companion-kcal"><strong>${Math.round((+b.kcal || 0) * f * n)}</strong> ${t("kcal")}</span> · <span class="companion-macros">${t("proteinShort")} ${r((+b.protein || 0) * f * n)} · ${t("fatShort")} ${r((+b.fat || 0) * f * n)} · ${t("carbsShort")} ${r((+b.carbs || 0) * f * n)} ${t("g")}</span></div></div>`;
       }
       function foodTotalBlockHtml() {
         let r = (v) => Math.round(v * 10) / 10;
@@ -9887,7 +9956,7 @@
           let components = productComponents(p).map((c) =>
               c.id === componentId ? { ...c, enabled } : c,
             ),
-            totals = compositeTotals(components);
+            totals = dishProductTotals(components);
           Object.assign(p, { ...totals, components });
           renderProducts();
           return;
@@ -9897,7 +9966,7 @@
         let components = productComponents(p).map((c) =>
             c.id === componentId ? { ...c, enabled } : c,
           ),
-          totals = compositeTotals(components);
+          totals = dishProductTotals(components);
         putProduct({ ...p, ...totals, components });
       }
       function persistProductCompanionSelection(productId, companionId, on) {
@@ -9919,7 +9988,7 @@
         putProduct({ ...p, companions });
       }
       function productMainBlockHtml(p) {
-        return `<div class="product-main-block"><span class="product-addon-name">${t("mainProductLabel")}</span>${productComponentNutritionHtml(p)}</div>`;
+        return `<div class="product-main-block"><span class="product-addon-name">${mainNameHtml(productMainName(p))}</span>${productComponentNutritionHtml(p)}</div>`;
       }
       function companionSelectionHtml(p, c) {
         let id = esc(c.id),
@@ -10309,7 +10378,7 @@
       ) {
         let id = esc(p.id),
           comps = productComponents(p),
-          totals = comps.length ? compositeTotals(comps) : companionTotals(p);
+          totals = comps.length ? dishProductTotals(comps) : companionTotals(p);
         let n = (k) => Math.round((+totals[k] || 0) * 10) / 10,
           addons = productCompanions(p),
           inMine = isCatalogProductInMine(p);
@@ -10479,7 +10548,7 @@
             (c) => c.isBase || c.id === "__base__",
           ),
           mainHtml = baseC
-            ? `<div class="product-main-block"><span class="product-addon-name">${t("mainProductLabel")}</span>${productComponentNutritionHtml(baseC)}</div>`
+            ? `<div class="product-main-block"><span class="product-addon-name">${mainNameHtml(baseC.name)}</span>${productComponentNutritionHtml(baseC)}</div>`
             : "";
         let compsHtml = comps.length
           ? `<div class="food-components-detail">${mainHtml}${comps.map((c) => `<div class="product-addon-item"><span class="product-addon-name">${esc(c.name)}</span>${productComponentNutritionHtml(c)}</div>`).join("")}</div>`
@@ -11780,6 +11849,8 @@
         $("#portion-field").classList.add("hidden");
         setLabelKey($("#food-save"), "saveProduct");
         fillFood(p || { grams: 100 });
+        $("#product-main-name").value =
+          p && typeof p.mainName === "string" ? p.mainName : "";
         editingCompanions = productCompanions(p || {});
         if (restore) {
           editingProductId = restore.editingProductId;
@@ -11788,6 +11859,7 @@
           catalogAddonSnap = restore.catalogAddonSnap;
           $("#modal-title").textContent = restore.title;
           $("#food-name").value = restore.name;
+          $("#product-main-name").value = restore.mainName || "";
           CALC_IDS.forEach((id, i) => ($("#" + id).value = restore.values[i]));
           $("#product-verified").checked = restore.verified;
           $("#product-note-input").value = restore.note;
@@ -11795,6 +11867,7 @@
           $("#product-note-toggle").classList.toggle("hidden", restore.noteOpen);
           editingCompanions = restore.companions;
           productType = restore.type;
+          productAddonsChosen = !!restore.addonsChosen;
           openCompanions = new Set(restore.open);
         } else {
           pendingAddonProducts = new Map();
@@ -11803,6 +11876,7 @@
             : [];
           productType = productKindOf(p);
           if (!PRODUCT_TYPES.includes(productType)) productType = "addons";
+          productAddonsChosen = false;
         }
         productFormStash = null;
         $("#product-companions-field").classList.remove("hidden");
@@ -11911,7 +11985,10 @@
           box.innerHTML = "";
           return;
         }
-        caption.textContent = t("pickMainPartLabel");
+        caption.innerHTML = t("pickMainPartLabel").replace(
+          "{name}",
+          mainNameHtml(productMainName(p)),
+        );
         let e = pickCompanionEntry(p, pickN > 0 ? pickN : 1),
           r = (v) => Math.round((+v || 0) * 10) / 10;
         box.innerHTML = `<div class="companion-summary food-total-card" data-pick-entry-total><span class="companion-summary-label">${t("entryTotalLabel")}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+e.kcal || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(e.grams)} ${t("g")} · ${t("proteinShort")} ${r(e.protein)} · ${t("fatShort")} ${r(e.fat)} · ${t("carbsShort")} ${r(e.carbs)} ${t("g")}</span></div>`;
@@ -12215,6 +12292,10 @@
             verified: $("#product-verified").checked,
             ...(modalMode === "product" && $("#product-note-input").value.trim()
               ? { note: $("#product-note-input").value.trim().slice(0, 2000) }
+              : {}),
+            // Only an add-on product has a main product with its own name.
+            ...(keepAddons && $("#product-main-name").value.trim()
+              ? { mainName: $("#product-main-name").value.trim().slice(0, 120) }
               : {}),
             ...(savedCompanions.length || old?.companions
               ? {
@@ -18617,7 +18698,7 @@
                 baseC = +data.carbs || +p.carbs || 0;
               let baseComp = {
                 id: "__base__",
-                name: data.name,
+                name: productMainName(p) || data.name,
                 grams: baseG,
                 kcal: baseK,
                 protein: baseP,
@@ -20680,6 +20761,9 @@
                 ...(typeof x.note === "string" && x.note.trim()
                   ? { note: x.note.trim().slice(0, 2000) }
                   : {}),
+                ...(typeof x.mainName === "string" && x.mainName.trim()
+                  ? { mainName: x.mainName.trim().slice(0, 120) }
+                  : {}),
                 ...(Array.isArray(x.companions)
                   ? { companions: x.companions }
                   : {}),
@@ -21507,6 +21591,8 @@
           ...(typeof x.note === "string"
             ? { note: x.note.trim().slice(0, 2000) }
             : { note: "" }),
+          main_name:
+            typeof x.mainName === "string" ? x.mainName.trim().slice(0, 120) : "",
           ...(Array.isArray(x.companions)
             ? { companions: sanitizeCompanionList(x.companions) }
             : {}),
@@ -21574,13 +21660,15 @@
           items.map((x) => x.row),
           { onConflict },
         );
+        // A database without the optional columns yet still gets the rest of the row.
         if (
           error &&
           table === "products" &&
-          /column.*note/i.test(error.message || "")
+          /column/i.test(error.message || "") && /note|main_name/i.test(error.message || "")
         ) {
           items.forEach((x) => {
             delete x.row.note;
+            delete x.row.main_name;
           });
           ({ error } = await sb.from(table).upsert(
             items.map((x) => x.row),
@@ -21794,6 +21882,10 @@
           if (data.length < 1000) return { data: rows, error: null };
         }
       }
+      function localMainName(id) {
+        let own = state.products.find((p) => p.id === id)?.mainName;
+        return typeof own === "string" && own.trim() ? { mainName: own } : {};
+      }
       async function pullRemote() {
         let [f, w, p] = await Promise.all([
           fetchAllRows("food_entries"),
@@ -21922,6 +22014,12 @@
               ...(typeof x.note === "string" && x.note.trim()
                 ? { note: x.note.trim().slice(0, 2000) }
                 : {}),
+              // Without the main_name column the name kept on this device stays.
+              ...(typeof x.main_name === "string"
+                ? x.main_name.trim()
+                  ? { mainName: x.main_name.trim().slice(0, 120) }
+                  : {}
+                : localMainName(x.id)),
               ...(Array.isArray(x.companions)
                 ? { companions: sanitizeCompanionList(x.companions) }
                 : {}),

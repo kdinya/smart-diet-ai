@@ -730,3 +730,24 @@ test('ingredientsToAddons: the chosen ingredient becomes the main product', () =
   assert.equal(got.main.name, 'Beef');
   assert.deepEqual(got.companions, [{ id: 'n', grams: 200, on: true }]);
 });
+
+test('dishProductTotals stores a recipe dish per 100 g and a plate as its sum', () => {
+  const comps = [
+    { id: 'a', grams: 300, kcal: 390, protein: 8, fat: 2, carbs: 84 },
+    { id: 'b', grams: 100, kcal: 250, protein: 26, fat: 15, carbs: 0 },
+    { id: 'c', grams: 50, kcal: 500, protein: 0, fat: 50, carbs: 0, enabled: false }
+  ];
+  assert.deepEqual(calc.dishProductTotals(comps), { grams: 100, kcal: 160, protein: 8.5, fat: 4.3, carbs: 21 });
+  assert.deepEqual(calc.dishProductTotals(comps.map((c) => ({ ...c, plate: true }))), { grams: 400, kcal: 640, protein: 34, fat: 17, carbs: 84 });
+  // Per 100 g the recipe counts the same for any eaten weight.
+  const per100 = calc.dishProductTotals(comps);
+  assert.equal(calc.calcProductEntry({ ...per100, components: comps }, { totalGrams: 200 }).kcal, 320);
+});
+
+test('productMainName uses the main product name, else the product name', () => {
+  assert.equal(calc.productMainName({ name: 'Beetroot with mayo', mainName: ' Beetroot ' }), 'Beetroot');
+  assert.equal(calc.productMainName({ name: 'Coffee', mainName: '  ' }), 'Coffee');
+  assert.equal(calc.productMainName(null), '');
+  const e = calc.calcProductEntry({ name: 'Beetroot with mayo', mainName: 'Beetroot', grams: 100, kcal: 40, protein: 1, fat: 0, carbs: 9, companions: [{ id: 'm', grams: 20 }] }, { portions: 1, lookup: () => ({ id: 'm', name: 'Mayo', grams: 100, kcal: 680, protein: 1, fat: 75, carbs: 1 }) });
+  assert.equal(e.components[0].name, 'Beetroot');
+});

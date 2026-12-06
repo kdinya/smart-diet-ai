@@ -104,12 +104,15 @@ test.describe('Smoke: product add-ons', () => {
     await page.click('#product-new');
     await page.fill('#food-name', 'Coffee');
     await page.fill('#food-kcal', '5');
-    // A new product starts as a main product with add-ons; without any it is a simple product.
-    await expect(page.locator('#product-type')).toHaveValue('addons');
+    // A new product without add-ons is a simple product: its type stays empty.
+    await expect(page.locator('#product-type')).toHaveValue('');
+    await expect(page.locator('#product-main-field')).toBeHidden();
     await expect(page.locator('#product-companion-add')).toBeVisible();
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Milk' }).click();
     await expect(page.locator('#product-companions-list')).toContainText('Milk');
+    await expect(page.locator('#product-type')).toHaveValue('addons');
+    await expect(page.locator('#product-main-field')).toBeVisible();
     await page.click('#food-save');
     await expect.poll(() => page.evaluate(() => state.products.find((p) => p.name === 'Coffee')?.companions)).toEqual([{ id: MILK, grams: 100, on: true }]);
   });
@@ -155,7 +158,8 @@ test.describe('Smoke: product add-ons', () => {
     const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 50 }] };
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [coffee, milk], foods: [], weights: [] });
     await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Coffee')));
-    await expect(page.locator('#pick-part-caption')).toHaveText('Main product, without add-ons');
+    await expect(page.locator('#pick-part-caption')).toHaveText('Coffee, without add-ons');
+    await expect(page.locator('#pick-part-caption .main-product-name')).toHaveText('Coffee');
     const total = page.locator('#pick-entry-total [data-pick-entry-total]');
     await expect(total).toContainText('Total');
     await expect(total.locator('strong')).toHaveText('34');
@@ -1263,7 +1267,8 @@ test.describe('Smoke: add-ons breakdown in the product editor', () => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [coffee, milk], foods: [], weights: [] });
     await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), COFFEE);
     const box = page.locator('#product-companions-summary [data-addons-breakdown]');
-    await expect(box.locator('[data-row="main"]')).toContainText('Main product: 5 kcal · 100 g · P 0.3 · F 0 · C 1 g');
+    await expect(box.locator('[data-row="main"]')).toContainText('Coffee: 5 kcal · 100 g · P 0.3 · F 0 · C 1 g');
+    await expect(box.locator('[data-row="main"] .main-product-name')).toHaveText('Coffee');
     await expect(box.locator('[data-row="addons"]')).toContainText('Add-ons total: 64 kcal · 100 g · P 3.3 · F 3.6 · C 4.8 g');
     await expect(box.locator('[data-row="total"]')).toContainText('Total: 69 kcal · 200 g · P 3.6 · F 3.6 · C 5.8 g');
 
@@ -1298,3 +1303,68 @@ test.describe('Smoke: add-ons breakdown in the product editor', () => {
     expect(field.x + field.width).toBeLessThanOrEqual(360);
   });
 });
+
+test.describe('Smoke: main product name', () => {
+  const MAYO = '33333333-3333-4333-8333-333333333333';
+  const mayo = { id: MAYO, name: 'Mayo', grams: 100, kcal: 680, protein: 1, fat: 75, carbs: 1 };
+
+  test('the main product of an add-on product has its own name, shown in bold and saved', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [mayo], foods: [], weights: [] });
+    await openView(page, 'products');
+    await page.click('#product-new');
+    await page.fill('#food-name', 'Beetroot with mayo');
+    await chooseProductType(page, 'addons');
+    await expect(page.locator('#product-type')).toHaveValue('addons');
+    await expect(page.locator('#product-main-field')).toBeVisible();
+    await expect(page.locator('#product-main-name')).toHaveAttribute('placeholder', 'Beetroot with mayo');
+    await page.fill('#product-main-name', 'Beetroot');
+    await page.fill('#food-grams', '100');
+    await page.fill('#food-kcal', '43');
+    await page.fill('#food-protein', '1.6');
+    await page.fill('#food-fat', '0.2');
+    await page.fill('#food-carbs', '9.6');
+    await page.click('#product-companion-add');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Mayo' }).click();
+    await expect(page.locator('#product-companions-summary [data-row="main"] .main-product-name')).toHaveText('Beetroot');
+    await page.click('#food-save');
+    await expect.poll(() => page.evaluate(() => state.products.find((p) => p.name === 'Beetroot with mayo')?.mainName)).toBe('Beetroot');
+
+    // Adding to a meal: the main part and the entry breakdown use the main product name.
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Beetroot with mayo')));
+    await expect(page.locator('#pick-part-caption .main-product-name')).toHaveText('Beetroot');
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods[0]?.components?.[0]?.name)).toBe('Beetroot');
+  });
+
+  test('switching to a plate adds the main product as an ingredient only once its data is entered', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [mayo], foods: [], weights: [] });
+    await openView(page, 'products');
+    await page.click('#product-new');
+    await chooseProductType(page, 'addons');
+    await page.click('#product-companion-add');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Mayo' }).click();
+    // Nothing entered for the main product: only the add-on becomes an ingredient.
+    await chooseProductType(page, 'plate');
+    await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(1);
+    await expect(page.locator('#composite-ingredients-list')).toContainText('Mayo');
+    await expect(page.locator('#composite-ingredients-list')).not.toContainText('Main product');
+    await page.click('#modal-close');
+
+    // Name, grams, calories and macros entered: the main product comes along under its own name.
+    await page.click('#product-new');
+    await page.fill('#food-name', 'Beetroot with mayo');
+    await chooseProductType(page, 'addons');
+    await page.fill('#product-main-name', 'Beetroot');
+    await page.fill('#food-grams', '100');
+    await page.fill('#food-kcal', '43');
+    await page.fill('#food-protein', '1.6');
+    await page.fill('#food-fat', '0.2');
+    await page.fill('#food-carbs', '9.6');
+    await page.click('#product-companion-add');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Mayo' }).click();
+    await chooseProductType(page, 'plate');
+    await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(2);
+    await expect(page.locator('#composite-ingredients-list')).toContainText('Beetroot');
+  });
+});
+

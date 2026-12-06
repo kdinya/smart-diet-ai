@@ -189,6 +189,18 @@ function compositeTotals(components) {
   };
 }
 
+// Saved totals of a dish product: a recipe dish per 100 g of the dish, a plate as the
+// sum of its checked ingredients.
+function dishProductTotals(components) {
+  let list = components || [];
+  if (isPlateComponents(list)) return compositeTotals(list);
+  let raw = { grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 };
+  list.filter(c => c && c.enabled !== false).forEach(c => {
+    Object.keys(raw).forEach(k => { raw[k] += (+c[k] || 0); });
+  });
+  return raw.grams > 0 ? scaleNutrients(raw, raw.grams, 100) : compositeTotals(list);
+}
+
 function calcCompanionTotals(baseProduct, companions) {
   let total = {
     grams: +baseProduct?.grams || 0,
@@ -622,6 +634,12 @@ function entryPortions(opts, perPortion, fixedGrams) {
   return +opts.portions > 0 ? +opts.portions : 1;
 }
 
+// The main product of an add-on product: its own name when set, else the product name.
+function productMainName(product) {
+  let own = product && typeof product.mainName === 'string' ? product.mainName.trim() : '';
+  return own || String((product && product.name) || '');
+}
+
 function calcProductEntry(product, options) {
   let p = product || {},
       opts = options || {},
@@ -638,7 +656,7 @@ function calcProductEntry(product, options) {
     let base = +p.grams > 0 ? +p.grams : 100,
         addons = productEntryAddonItems(p.companions, opts.overrides, opts.lookup),
         fixed = addons.filter(c => c.enabled).reduce((s, c) => s + c.grams, 0),
-        items = [{ id: '__base__', name: p.name, isBase: true, grams: base, refGrams: base,
+        items = [{ id: '__base__', name: productMainName(p), isBase: true, grams: base, refGrams: base,
           kcal: +p.kcal || 0, protein: +p.protein || 0, fat: +p.fat || 0, carbs: +p.carbs || 0, enabled: true }, ...addons],
         portions = entryPortions(opts, base, fixed);
     return {
@@ -733,6 +751,8 @@ if (typeof window !== 'undefined') {
   window.addonsToIngredients = addonsToIngredients;
   window.ingredientsToAddons = ingredientsToAddons;
   window.calcProductEntry = calcProductEntry;
+  window.productMainName = productMainName;
+  window.dishProductTotals = dishProductTotals;
   window.scaleNutrients = scaleNutrients;
   window.scaleComponentGrams = scaleComponentGrams;
   window.planFloor = planFloor;
@@ -771,6 +791,8 @@ if (typeof module !== 'undefined' && module.exports) {
     addonsToIngredients,
     ingredientsToAddons,
     calcProductEntry,
+    productMainName,
+    dishProductTotals,
     scaleNutrients,
     scaleComponentGrams,
     planFloor,

@@ -852,7 +852,7 @@ test.describe('Smoke: dish ingredients sync', () => {
     await expect.poll(async () => {
       const product = (await readStore(second)).products.find((item) => item.id === dish.id);
       return product && [product.grams, product.kcal, product.protein, product.fat, product.carbs];
-    }).toEqual([60, 30, 3, 2, 4]);
+    }).toEqual([100, 50, 5, 3.3, 6.7]);
     await other.close();
   });
 
