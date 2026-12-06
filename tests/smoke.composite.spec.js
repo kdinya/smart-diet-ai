@@ -962,8 +962,9 @@ test.describe('Smoke: composite dish editor ingredients', () => {
     test('the meal picker shows date, meal, amounts, note, ingredients and the add button in order', async ({ page }) => {
       await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [plateDish(false)], foods: [], weights: [] });
       await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Lunch plate')));
-      await expect(page.locator('#pick-modal')).not.toContainText('Plate (My set)');
-      const order = ['#pick-dates', '#pick-meals', '#pick-grams', '#pick-protein', '#pick-components-note', '#pick-components-title', '#pick-components-list [data-component-item]', '#pick-component-add', '#pick-add'];
+      // The old plate switch is gone; the counting method is one choice under the meal.
+      await expect(page.locator('#pick-plate-mode, #pick-plate-label')).toHaveCount(0);
+      const order = ['#pick-dates', '#pick-meals', '#pick-method-field', '#pick-grams', '#pick-protein', '#pick-components-note', '#pick-components-title', '#pick-components-list [data-component-item]', '#pick-component-add', '#pick-add'];
       let prev = -1;
       for (const sel of order) {
         await expect(page.locator(sel).first()).toBeVisible();
@@ -1191,5 +1192,69 @@ test.describe('Smoke: product type icons and hints', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(360);
     }
     await expect(page.locator('#product-type-field .dd-opt[data-value="plate"]')).toContainText('Plate (My set)');
+  });
+
+  test('a dish is added to a meal as its saved type by default, or counted another way', async ({ page }) => {
+    const beet = { id: 'u-beet', name: 'Beet', grams: 100, kcal: 40, protein: 1.5, fat: 0.1, carbs: 9 };
+    const salad = { id: 'u-beet-salad', name: 'Beet salad', grams: 100, kcal: 200, protein: 2, fat: 18, carbs: 8, components: [
+      { id: 'i-beet', name: 'Beet', grams: 60, kcal: 24, protein: 0.9, fat: 0.1, carbs: 5.4, enabled: true },
+      { id: 'i-mayo', name: 'Mayonnaise', grams: 20, kcal: 126, protein: 0.2, fat: 13.6, carbs: 0.6, enabled: true },
+      { id: 'i-sauce', name: 'Garlic sauce', grams: 20, kcal: 50, protein: 0.9, fat: 4.3, carbs: 2, enabled: true },
+    ] };
+    const bread = { id: 'u-bread2', name: 'Bread', grams: 30, kcal: 75, protein: 2.5, fat: 1, carbs: 14, companions: [{ id: 'u-beet', grams: 50, on: true }] };
+    await page.setViewportSize({ width: 360, height: 760 });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [beet, salad, bread], foods: [], weights: [] });
+    const method = page.locator('#pick-method');
+    const products = () => page.evaluate(() => JSON.stringify(state.products));
+    const before = await products();
+
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Beet'))); 
+    await expect(page.locator('#pick-method-field')).toBeHidden();
+    await page.click('#pick-close');
+
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Beet salad')));
+    await expect(page.locator('#pick-method-field')).toBeVisible();
+    await expect(method).toHaveValue('dish');
+    const opts = page.locator('#pick-method-field .dd-opt');
+    await expect(opts).toHaveCount(3);
+    await page.locator('#pick-method-field .dd-btn').click();
+    await page.locator('#pick-method-field .dd-opt[data-value="plate"]').click();
+    await expect(method).toHaveValue('plate');
+    await expect(page.locator('#pick-grams')).toHaveValue('100');
+    await expect(page.locator('#pick-kcal')).toHaveValue('200');
+    await page.locator('#pick-components-list [data-component-toggle="i-mayo"]').uncheck();
+    await expect(page.locator('#pick-kcal')).toHaveValue('74');
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.length)).toBe(1);
+    expect(await page.evaluate(() => ({ g: state.foods[0].grams, k: state.foods[0].kcal }))).toEqual({ g: 80, k: 74 });
+
+    // As add-ons: the first ingredient is the main product, the others are add-ons.
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Beet salad')));
+    await expect(method).toHaveValue('dish');
+    await page.locator('#pick-method-field .dd-btn').click();
+    await page.locator('#pick-method-field .dd-opt[data-value="addons"]').click();
+    await expect(page.locator('#pick-companions-list .companion-row')).toHaveCount(2);
+    await expect(page.locator('#pick-grams')).toHaveValue('60');
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.length)).toBe(2);
+    expect(await page.evaluate(() => ({ g: state.foods[1].grams, k: state.foods[1].kcal }))).toEqual({ g: 100, k: 200 });
+
+    // An add-on product opens as add-ons and can be counted as a recipe.
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Bread')));
+    await expect(method).toHaveValue('addons');
+    await page.locator('#pick-method-field .dd-btn').click();
+    await page.locator('#pick-method-field .dd-opt[data-value="dish"]').click();
+    await expect(page.locator('#pick-components-list [data-component-toggle]')).toHaveCount(2);
+    await expect(page.locator('#pick-portions-field')).toBeHidden();
+    await expect(page.locator('#pick-grams')).toHaveValue('80');
+    await expect(page.locator('#pick-kcal')).toHaveValue('95');
+    const box = await page.locator('#pick-modal .modal').boundingBox();
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.length)).toBe(3);
+    expect(await page.evaluate(() => state.foods[2].components.map((c) => c.name))).toEqual(['Bread', 'Beet']);
+
+    // The saved products never change.
+    expect(await products()).toBe(before);
   });
 });

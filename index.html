@@ -4643,6 +4643,14 @@
             <label data-i18n="mealType">Meal</label>
             <div class="pick-meals" id="pick-meals"></div>
           </div>
+          <div class="field hidden" id="pick-method-field">
+            <label for="pick-method" data-i18n="pickMethodLabel">How to count the dish</label
+            ><select id="pick-method">
+              <option value="addons" data-i18n="compositionMethodAddons">Main product + add-ons</option>
+              <option value="plate" data-i18n="compositionMethodPlate">Plate</option>
+              <option value="dish" data-i18n="compositionMethodDish">Recipe dish</option>
+            </select>
+          </div>
           <div class="form-row" data-plate-hide>
             <div class="field" id="pick-portions-field">
               <label data-i18n="portions">Portions</label
@@ -6260,14 +6268,24 @@
             en: "More reliable calculations for dishes, plates and products with add-ons.",
             uk: "Надійніші розрахунки страв, тарілок і продуктів із додатками.",
           },
+          added: {
+            en: [
+              "When adding a dish to a meal, you can choose how to count it: as a product with add-ons, a plate or a recipe dish; the saved type is selected by default.",
+            ],
+            uk: [
+              "Під час додавання страви в прийом їжі можна вибрати, як її рахувати: як продукт із додатками, тарілку чи страву за рецептом; за замовчуванням вибрано збережений тип.",
+            ],
+          },
           fixed: {
             en: [
               "Importing a backup now keeps dish ingredients, add-ons, verified marks and entry breakdowns.",
               "A product shared with a friend now arrives with its add-ons and correct totals.",
+              "After an app update, windows no longer show untranslated labels or old styles until a reload.",
             ],
             uk: [
               "Імпорт резервної копії тепер зберігає інгредієнти страв, додатки, позначки перевірки та склад записів.",
               "Продукт, надісланий другу, тепер приходить разом із додатками й правильними підсумками.",
+              "Після оновлення застосунку вікна більше не показують неперекладені підписи чи старі стилі до перезавантаження.",
             ],
           },
           improved: {
@@ -8057,11 +8075,14 @@
       }
       // Add-ons made from recipe ingredients that have no saved product yet, kept
       // until the product is saved (then they are saved to My products) or closed.
-      let pendingAddonProducts = new Map();
+      let pendingAddonProducts = new Map(),
+        // Add-ons that exist only while a dish is added to a meal as an add-on product.
+        pickVirtualAddons = new Map();
       function companionProduct(id) {
         return (
           (catalogAddonSnap && catalogAddonSnap.get(id)) ||
           pendingAddonProducts.get(id) ||
+          pickVirtualAddons.get(id) ||
           state.products.find((x) => x.id === id) ||
           catalogProducts.find((x) => x.id === id)
         );
@@ -11847,8 +11868,55 @@
         if (pickIsPlate()) updatePickPlateCalc();
         pickHint();
       }
-      function openMealPicker(p) {
-        if (interruptFoodAddForSleep()) return;
+      // The product as it is counted in this entry: the saved product itself, or the
+      // same parts counted another way (add-ons, plate, recipe). The saved product
+      // never changes.
+      function pickSourceForMethod(p, method) {
+        let kind = productKindOf(p);
+        if (!p || kind === "simple" || method === kind) return p;
+        let comps = productComponents(p),
+          r1 = (v) => Math.round((+v || 0) * 10) / 10;
+        if (productKindHasComponents(method)) {
+          let list = comps.length
+            ? comps.map((c) => ({ ...c }))
+            : addonsToIngredients(
+                { name: p.name, grams: +p.grams, kcal: +p.kcal, protein: +p.protein, fat: +p.fat, carbs: +p.carbs },
+                productCompanions(p),
+                companionProduct,
+                () => crypto.randomUUID(),
+                false,
+              );
+          let sum = list
+            .filter((c) => c.enabled !== false)
+            .reduce((a, c) => a + (+c.grams || 0), 0);
+          return {
+            ...p,
+            grams: comps.length && +p.grams > 0 ? +p.grams : r1(sum),
+            components: withPlateFlag(list, method === "plate"),
+            companions: [],
+          };
+        }
+        let notSelf = (x) => (x && x.id !== p.id ? x : null),
+          r = ingredientsToAddons(
+            comps,
+            (id) => notSelf(state.products.find((x) => x.id === id)),
+            (n) => notSelf(findProduct(n)),
+            () => "pick-" + crypto.randomUUID(),
+          );
+        r.created.forEach((item) => pickVirtualAddons.set(item.id, item));
+        let m = r.main || {};
+        return {
+          ...p,
+          grams: +m.grams || 0,
+          kcal: +m.kcal || 0,
+          protein: +m.protein || 0,
+          fat: +m.fat || 0,
+          carbs: +m.carbs || 0,
+          components: [],
+          companions: r.companions,
+        };
+      }
+      function loadPickSource(p) {
         pickProductSource = p;
         pickActiveComponents = p
           ? productComponents(p).map((c) => ({ ...c }))
@@ -11861,11 +11929,20 @@
         );
         pickPlateMode = isPlateComponents(pickActiveComponents);
         pickProduct = compositePickProduct(p);
+        pickCompanionSel = new Map();
+        openCompanions = new Set();
+      }
+      function openMealPicker(p) {
+        if (interruptFoodAddForSleep()) return;
+        pickVirtualAddons = new Map();
+        pickSavedProduct = p;
+        let kind = productKindOf(p);
+        $("#pick-method-field").classList.toggle("hidden", kind === "simple");
+        $("#pick-method").value = kind === "simple" ? "addons" : kind;
+        loadPickSource(p);
         pickMode = "food";
         pickExcludeIds = new Set();
         pickCompanionCb = null;
-        pickCompanionSel = new Map();
-        openCompanions = new Set();
         pickMeal = autoMeal();
         pickDate = "today";
         $("#pick-title").innerHTML =
@@ -11895,6 +11972,17 @@
         syncPickEntryTotal();
         openPick();
       }
+      let pickSavedProduct = null;
+      $("#pick-method").addEventListener("change", (e) => {
+        if (!pickSavedProduct || pickMode !== "food") return;
+        pickVirtualAddons = new Map();
+        loadPickSource(pickSourceForMethod(pickSavedProduct, e.target.value));
+        renderPickCompanions();
+        setPickPortions(1);
+        renderPickComponents();
+        syncPickAmountUi();
+        syncPickEntryTotal();
+      });
       let pickOpenAddons = new Set();
       function pickMetaLine(p) {
         let s = productKindHasCompanions(productKindOf(p))
@@ -14571,6 +14659,7 @@
         "#profile-activity",
         "#profile-pace",
         "#product-type",
+        "#pick-method",
         "#pref-bot-side",
         "#pref-bot-frequency",
       ].forEach((id) => {

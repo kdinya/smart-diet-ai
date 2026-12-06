@@ -1227,5 +1227,28 @@ test.describe('Smoke: single meal add window', () => {
     });
     expect(overflow).toBe(false);
   });
-});
 
+  test('long add-on and ingredient names never push the arrow or the delete icon past the edge at 360px', async ({ page }) => {
+    const butter = { id: 'u-long-butter', name: 'Масло вершкове селянське вологодське 82,5% жирності', grams: 100, kcal: 748, protein: 0.5, fat: 82.5, carbs: 0.8 };
+    const honey = { id: 'u-long-honey', name: 'Мед натуральний гречаний з пасіки дідуся', grams: 100, kcal: 304, protein: 0.3, fat: 0, carbs: 82.4 };
+    const bread = { id: 'u-long-bread', name: 'Хліб', grams: 30, kcal: 75, protein: 2.5, fat: 1, carbs: 14, companions: [{ id: butter.id, grams: 10, on: true }, { id: honey.id, grams: 15, on: false }] };
+    await page.setViewportSize({ width: 360, height: 760 });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: [bread, butter, honey], foods: [], weights: [] });
+    const edgeOverflow = (root) => page.evaluate((sel) => {
+      const box = document.querySelector(sel).getBoundingClientRect();
+      return [...document.querySelectorAll(`${sel} .companion-row *, ${sel} .component-card *`)]
+        .filter((el) => el.offsetParent && el.getBoundingClientRect().width)
+        .filter((el) => el.getBoundingClientRect().right > Math.min(box.right, innerWidth) + 1)
+        .map((el) => el.className || el.tagName);
+    }, root);
+    await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), bread.id);
+    expect(await edgeOverflow('#modal .modal')).toEqual([]);
+    const toggles = page.locator('#product-companions-list [data-companion-toggle]');
+    for (let i = 0; i < await toggles.count(); i++) await toggles.nth(i).click();
+    await expect(page.locator('#product-companions-list .companion-remove:visible')).toHaveCount(2);
+    expect(await edgeOverflow('#modal .modal')).toEqual([]);
+    await page.click('#modal-close');
+    await page.evaluate((id) => openMealPicker(state.products.find((p) => p.id === id)), bread.id);
+    expect(await edgeOverflow('#pick-modal .modal')).toEqual([]);
+  });
+});

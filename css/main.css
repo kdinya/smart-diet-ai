@@ -247,8 +247,16 @@ button {
 }
 .companion-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 6px;
   margin-bottom: 10px;
+}
+/* Long names never push the arrow, the checkbox or the delete icon past the edge. */
+.companion-list > .companion-row,
+.companion-list > .component-card {
+  min-width: 0;
+  max-width: 100%;
 }
 .component-card {
   display: flex;

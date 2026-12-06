@@ -618,6 +618,9 @@ test.describe('Smoke: single product editor', () => {
     const choices = page.locator('#confirm-choices .confirm-choice');
     await expect(choices).toHaveCount(4);
     await expect(page.locator('#confirm-choices input:checked')).toHaveValue('i-cucumber');
+    // The choices stand one under another.
+    const boxes = await choices.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.top)]));
+    boxes.slice(1).forEach((b, i) => { expect(b[0]).toBe(boxes[0][0]); expect(b[1]).toBeGreaterThan(boxes[i][1]); });
     await page.click('#confirm-cancel');
     await expect(type).toHaveValue('dish');
     await expect(page.locator('#composite-ingredients-list .component-card')).toHaveCount(4);
