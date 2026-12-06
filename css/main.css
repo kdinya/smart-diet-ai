@@ -6909,3 +6909,26 @@ body.dialog-open .scroll-to-top-btn {
 .main-product-name {
   font-weight: 700;
 }
+
+/* Add-on product: the fields of the main product appear once it is chosen or entered. */
+#food-fields.product-main-pending > .form-row[data-plate-hide],
+#food-fields.product-main-pending #product-calc-field,
+#food-fields.product-main-pending #food-auto-label,
+#food-fields.product-main-pending #product-composition,
+#food-fields.product-main-pending #product-companions-field {
+  display: none !important;
+}
+.product-main-chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.product-main-chosen .main-product-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.product-main-chosen .btn {
+  flex: none;
+}
