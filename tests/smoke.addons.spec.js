@@ -902,7 +902,7 @@ test.describe('Smoke: product add-ons', () => {
     await expect(milkCard.locator(`input[data-companion-on="${MILK}"]`)).toBeChecked();
     await expect(sugarCard.locator(`input[data-companion-on="${SUGAR_ID}"]`)).not.toBeChecked();
     await expect(sugarCard).toHaveClass(/is-off/);
-    await expect(page.locator('#product-companions-summary .companion-summary-kcal')).toContainText('+32');
+    await expect(page.locator('#product-companions-summary [data-row="addons"] .companion-summary-kcal')).toContainText('32');
 
     await milkCard.locator(`[data-companion-toggle="${MILK}"]`).click();
     const [dd, grams, del] = await Promise.all([
@@ -918,7 +918,7 @@ test.describe('Smoke: product add-ons', () => {
 
     await sugarCard.locator(`input[data-companion-on="${SUGAR_ID}"]`).check();
     await milkCard.locator(`input[data-companion-on="${MILK}"]`).uncheck();
-    await expect(page.locator('#product-companions-summary .companion-summary-kcal')).toContainText('+40');
+    await expect(page.locator('#product-companions-summary [data-row="addons"] .companion-summary-kcal')).toContainText('40');
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
     await expect.poll(() => page.evaluate(() => state.products.find((p) => p.name === 'Coffee').companions.map((c) => [c.id, c.grams, c.on]))).toEqual([[MILK, 50, false], [SUGAR_ID, 10, true]]);
@@ -1250,5 +1250,51 @@ test.describe('Smoke: single meal add window', () => {
     await page.click('#modal-close');
     await page.evaluate((id) => openMealPicker(state.products.find((p) => p.id === id)), bread.id);
     expect(await edgeOverflow('#pick-modal .modal')).toEqual([]);
+  });
+});
+
+test.describe('Smoke: add-ons breakdown in the product editor', () => {
+  const MILK = '22222222-2222-4222-8222-222222222222';
+  const COFFEE = '11111111-1111-4111-8111-111111111111';
+  const milk = { id: MILK, name: 'Milk with a rather long product name', grams: 100, kcal: 64, protein: 3.3, fat: 3.6, carbs: 4.8 };
+  const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 5, protein: 0.3, fat: 0, carbs: 1, companions: [{ id: MILK, grams: 100 }] };
+
+  test('shows the main product, the add-ons and the overall total, following the main product fields', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [coffee, milk], foods: [], weights: [] });
+    await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), COFFEE);
+    const box = page.locator('#product-companions-summary [data-addons-breakdown]');
+    await expect(box.locator('[data-row="main"]')).toContainText('Main product: 5 kcal · 100 g · P 0.3 · F 0 · C 1 g');
+    await expect(box.locator('[data-row="addons"]')).toContainText('Add-ons total: 64 kcal · 100 g · P 3.3 · F 3.6 · C 4.8 g');
+    await expect(box.locator('[data-row="total"]')).toContainText('Total: 69 kcal · 200 g · P 3.6 · F 3.6 · C 5.8 g');
+
+    await page.fill('#food-grams', '150');
+    await expect(box.locator('[data-row="main"]')).toContainText('150 g');
+    await expect(box.locator('[data-row="total"]')).toContainText('250 g');
+
+    await page.locator(`input[data-companion-on="${MILK}"]`).uncheck();
+    await expect(box.locator('[data-row="addons"]')).toContainText('Add-ons total: 0 kcal');
+  });
+
+  test('add-on cards keep the arrow and the delete icon inside the card at 360px', async ({ page }) => {
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'uk' }, products: [coffee, milk], foods: [], weights: [] });
+    await page.setViewportSize({ width: 360, height: 760 });
+    await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), COFFEE);
+    const row = page.locator('#product-companions-list .companion-row').first();
+    const outside = () => row.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [...el.querySelectorAll('*')]
+        .map((e) => [e, e.getBoundingClientRect()])
+        .filter(([, b]) => b.width && (b.left < r.left - 0.5 || b.right > r.right + 0.5))
+        .map(([e]) => e.className || e.tagName);
+    });
+    const topBefore = await row.locator('.companion-top').boundingBox();
+    expect(await outside()).toEqual([]);
+    await row.locator('[data-companion-toggle]').click();
+    await expect(row.locator('.companion-remove')).toBeVisible();
+    expect(await outside()).toEqual([]);
+    const topAfter = await row.locator('.companion-top').boundingBox();
+    expect(Math.abs(topAfter.height - topBefore.height)).toBeLessThan(1);
+    const field = await page.locator('#product-companions-field').boundingBox();
+    expect(field.x + field.width).toBeLessThanOrEqual(360);
   });
 });

@@ -919,3 +919,27 @@
     justify-content: center;
   }
 }
+
+/* Add-on cards on narrow phones: tighter side padding and fields so the arrow and
+   the delete icon stay inside the card; heights and vertical order do not change. */
+@media (max-width: 420px) {
+  .companion-row.collapsed,
+  .companion-row:not(.collapsed) {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .companion-controls,
+  .companion-controls.has-remove {
+    gap: 6px;
+  }
+  .companion-field .dd-btn {
+    padding: 10px 8px !important;
+  }
+  .companion-controls .companion-input-wrap input {
+    padding-left: 8px;
+    padding-right: 22px;
+  }
+  .companion-controls .companion-unit {
+    right: 8px;
+  }
+}
