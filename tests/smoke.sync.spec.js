@@ -910,9 +910,9 @@ test.describe('Smoke: dish ingredients sync', () => {
   });
 });
 
-test.describe('Smoke: mixed product keeps both lists', () => {
+test.describe('Smoke: an older dish record keeps its stored add-ons', () => {
   const MILK = { id: '33333333-3333-4333-8333-333333333333', name: 'Milk', grams: 100, kcal: 60, protein: 3, fat: 3.2, carbs: 4.7, updatedAt: 1 };
-  const MIXED = {
+  const LEGACY = {
     id: '44444444-4444-4444-8444-444444444444',
     name: 'Porridge mix',
     grams: 250,
@@ -949,20 +949,20 @@ test.describe('Smoke: mixed product keeps both lists', () => {
     components: (p?.components || []).map((c) => [c.id, c.grams, c.enabled !== false]),
     companions: (p?.companions || []).map((c) => [c.id, c.grams, c.on !== false]),
   });
-  const expected = lists(MIXED);
-  const mine = async (page) => (await readStore(page)).products.find((p) => p.id === MIXED.id);
-  const cloud = (backend) => backend.tables.products.find((p) => p.id === MIXED.id);
+  const expected = lists(LEGACY);
+  const mine = async (page) => (await readStore(page)).products.find((p) => p.id === LEGACY.id);
+  const cloud = (backend) => backend.tables.products.find((p) => p.id === LEGACY.id);
 
   test('editing, sync and backup import keep components and add-ons', async ({ page }) => {
     await autoConfirm(page, true);
     const backend = createBackend();
     await mockSupabase(page, backend);
-    await openApp(page, { prefs: BASE_PREFS, foods: [ENTRY], weights: [], products: [MILK, MIXED] });
+    await openApp(page, { prefs: BASE_PREFS, foods: [ENTRY], weights: [], products: [MILK, LEGACY] });
     await connectSupabase(page);
     await signIn(page, 'alice@example.test');
     await expect.poll(() => lists(cloud(backend))).toEqual(expected);
 
-    await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), MIXED.id);
+    await page.evaluate((id) => openProductModal(state.products.find((p) => p.id === id)), LEGACY.id);
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
     expect(lists(await mine(page))).toEqual(expected);
@@ -991,14 +991,14 @@ test.describe('Smoke: mixed product keeps both lists', () => {
     await openView(page, 'settings');
     await page.setInputFiles('#import-file', backupFile({
       ...IMPORT_BACKUP,
-      products: [{ ...MILK, id: 'legacy-milk' }, { ...MIXED, companions: [{ id: 'legacy-milk', grams: 100, on: false }] }],
+      products: [{ ...MILK, id: 'legacy-milk' }, { ...LEGACY, companions: [{ id: 'legacy-milk', grams: 100, on: false }] }],
     }));
     await expect.poll(async () => (await readStore(page)).products.length).toBe(2);
     const store = await readStore(page);
     const milk = store.products.find((p) => p.name === 'Milk');
-    const mixed = store.products.find((p) => p.id === MIXED.id);
+    const legacy = store.products.find((p) => p.id === LEGACY.id);
     expect(milk.id).not.toBe('legacy-milk');
-    expect(mixed.companions).toEqual([{ id: milk.id, grams: 100, on: false }]);
-    expect(lists(mixed).components).toEqual(expected.components);
+    expect(legacy.companions).toEqual([{ id: milk.id, grams: 100, on: false }]);
+    expect(lists(legacy).components).toEqual(expected.components);
   });
 });

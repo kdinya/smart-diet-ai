@@ -133,11 +133,11 @@ test('baseline: plate counts every enabled ingredient exactly as entered', () =>
 // --- Older record with both lists: counted as a dish, add-ons stay in the data ---
 
 test('baseline: recipe part and stored add-on keep their own numbers', () => {
-  const mixed = products['p-legacy-both'];
-  const recipe = calc.calcCompositeNutrients(mixed.components, mixed.grams * 1.5);
+  const legacy = products['p-legacy-both'];
+  const recipe = calc.calcCompositeNutrients(legacy.components, legacy.grams * 1.5);
   assert.deepEqual(recipe, { grams: 375, kcal: 434, protein: 18.8, fat: 12.8, carbs: 59.1 });
   const honey = calc.calcCompanionTotals({ grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 },
-    mixed.companions.map((c) => ({ ...c, item: products[c.id] })));
+    legacy.companions.map((c) => ({ ...c, item: products[c.id] })));
   assert.deepEqual(honey, { grams: 10, kcal: 30, protein: 0, fat: 0, carbs: 8.2 });
 });
 
@@ -197,11 +197,11 @@ test('baseline: cloud product row keeps both add-ons and ingredients of an older
   globalThis.sanitizeComponentList = sanitizeComponentList;
   globalThis.sanitizeEntryComponents = sanitizeEntryComponents;
   try {
-    const mixed = products['p-legacy-both'];
-    const row = JSON.parse(JSON.stringify(sync.cloudProductRow(mixed, 'u1')));
-    assert.deepEqual(row.companions, mixed.companions);
+    const legacy = products['p-legacy-both'];
+    const row = JSON.parse(JSON.stringify(sync.cloudProductRow(legacy, 'u1')));
+    assert.deepEqual(row.companions, legacy.companions);
     assert.deepEqual(row.components.map((c) => [c.id, c.grams, c.kcal, c.enabled]),
-      mixed.components.map((c) => [c.id, c.grams, c.kcal, c.enabled]));
+      legacy.components.map((c) => [c.id, c.grams, c.kcal, c.enabled]));
 
     const plateRow = JSON.parse(JSON.stringify(sync.cloudProductRow(products['p-plate'], 'u1')));
     assert.ok(plateRow.components.every((c) => c.plate === true));

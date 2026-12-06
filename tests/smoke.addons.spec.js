@@ -1106,7 +1106,7 @@ test.describe('Smoke: single meal add window', () => {
   const coffee = { id: COFFEE, name: 'Coffee', grams: 100, kcal: 2, protein: 0.3, fat: 0, carbs: 0, companions: [{ id: MILK, grams: 50 }] };
   const rice = { id: RICE, name: 'Rice', grams: 100, kcal: 130, protein: 2.5, fat: 0.5, carbs: 28 };
   const beef = { id: BEEF, name: 'Beef', grams: 100, kcal: 250, protein: 26, fat: 15, carbs: 0 };
-  const bowl = { id: 'mixed-bowl', name: 'Bowl', grams: 200, kcal: 380, protein: 28.5, fat: 15.5, carbs: 28, components: [{ id: RICE, grams: 100 }, { id: BEEF, grams: 100 }], companions: [{ id: MILK, grams: 50 }] };
+  const bowl = { id: 'legacy-bowl', name: 'Bowl', grams: 200, kcal: 380, protein: 28.5, fat: 15.5, carbs: 28, components: [{ id: RICE, grams: 100 }, { id: BEEF, grams: 100 }], companions: [{ id: MILK, grams: 50 }] };
 
   test('a simple product shows portions and grams and recalculates every field proportionally', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [milk], foods: [], weights: [] });
