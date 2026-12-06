@@ -813,6 +813,48 @@ test.describe('Smoke: review fixes', () => {
     expect(result.hasAcceptedIcon).toBe(true);
   });
 
+  test('a shared recipe saves its missing ingredients to My products and names taken ones as copies', async ({ page }) => {
+    await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [], products: [
+      { id: 'mine-milk', name: 'Milk', grams: 100, kcal: 50, protein: 3, fat: 2, carbs: 5 },
+      { id: 'mine-yogurt', name: 'Yogurt', grams: 100, kcal: 90, protein: 5, fat: 4, carbs: 8 },
+      { id: 'mine-bowl', name: 'Oat bowl', grams: 100, kcal: 10, protein: 1, fat: 1, carbs: 1 },
+    ] });
+    const result = await page.evaluate(async () => {
+      const mine = state.products;
+      // Sender side: an ingredient saved in My products travels with that product's own values.
+      state.products = [{ id: 's-oats', name: 'Oats', grams: 100, kcal: 380, protein: 13, fat: 7, carbs: 66, verified: true }];
+      const components = [
+        { id: 'own-part', name: 'Oat bowl', grams: 50, kcal: 40, protein: 1, fat: 1, carbs: 6 },
+        { id: 's-oats', name: 'Oats', grams: 60, kcal: 228, protein: 7.8, fat: 4.2, carbs: 39.6 },
+        { id: 's-milk', name: 'Milk', grams: 200, kcal: 100, protein: 6, fat: 4, carbs: 10, enabled: false },
+        { id: 's-yogurt', name: 'Yogurt', grams: 50, kcal: 30, protein: 2, fat: 1, carbs: 2 },
+      ];
+      const sent = sharedProductPayload({ id: 'dish-id', name: 'Oat bowl', grams: 360, kcal: 398, protein: 16.8, fat: 10.2, carbs: 57.6, components });
+      state.products = mine;
+      const chain = { delete() { return this; }, eq() { return this; }, select() { return this; }, then(resolve) { resolve({ data: [{ id: 'share-dish' }], error: null }); } };
+      sb = { from: () => chain };
+      runSync = async () => {};
+      user = { id: 'u-recipient' };
+      inboxRows = [{ id: 'share-dish', from_user: 'u-sender', ...sent }];
+      await resolveShare('share-dish', true);
+      const byName = (n) => state.products.find((p) => p.name === n);
+      const dish = byName('Oat bowl (copy)');
+      return { base: sent.components.map((c) => c.base || null), dish, oats: byName('Oats'), yogurtCopy: byName('Yogurt (copy)'), names: state.products.map((p) => p.name).sort() };
+    });
+    expect(result.base[1]).toEqual({ grams: 100, kcal: 380, protein: 13, fat: 7, carbs: 66, verified: true });
+    expect(result.base[0]).toBeNull();
+    expect(result.names).toEqual(['Milk', 'Oat bowl', 'Oat bowl (copy)', 'Oats', 'Yogurt', 'Yogurt (copy)']);
+    expect(result.oats).toMatchObject({ grams: 100, kcal: 380, protein: 13, verified: true });
+    expect(result.yogurtCopy).toMatchObject({ grams: 50, kcal: 30, protein: 2, fat: 1, carbs: 2 });
+    const comps = result.dish.components;
+    expect(comps.map((c) => c.name)).toEqual(['Oat bowl (copy)', 'Oats', 'Milk', 'Yogurt (copy)']);
+    expect(comps.map((c) => [c.grams, c.kcal, c.enabled])).toEqual([[50, 40, true], [60, 228, true], [200, 100, false], [50, 30, true]]);
+    expect(comps[1].id).toBe(result.oats.id);
+    expect(comps[2].id).toBe('mine-milk');
+    expect(comps[3].id).toBe(result.yogurtCopy.id);
+    expect(result.dish).toMatchObject({ grams: 360, kcal: 398 });
+  });
+
   test('accepting a product that was already recalled does not save it', async ({ page }) => {
     await openApp(page, { prefs: BASE_PREFS, foods: [], weights: [] });
     const saved = await page.evaluate(async () => {
