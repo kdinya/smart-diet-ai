@@ -331,6 +331,10 @@ button {
 }
 .product-type-hint {
   margin: 6px 0 0;
+  padding: 8px 12px;
+  background: #f4f6f2;
+  border-radius: 10px;
+  border-left: 3px solid var(--green);
   white-space: pre-line;
   font-size: 12.5px;
   line-height: 1.45;
@@ -6929,8 +6933,12 @@ body.dialog-open .scroll-to-top-btn {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.product-main-chosen .btn {
+.product-main-chosen .btn,
+.product-main-chosen .companion-remove {
   flex: none;
+}
+.product-main-chosen .main-product-name {
+  flex: 1;
 }
 #product-main-cancel {
   display: block;
