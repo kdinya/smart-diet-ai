@@ -104,9 +104,9 @@ test.describe('Smoke: product add-ons', () => {
     await page.click('#product-new');
     await page.fill('#food-name', 'Coffee');
     await page.fill('#food-kcal', '5');
-    await expect(page.locator('#product-companion-add')).toBeHidden();
-    await chooseProductType(page, 'addons');
-    await expect(page.locator('#confirm-modal')).not.toHaveClass(/open/);
+    // A new product starts as a main product with add-ons; without any it is a simple product.
+    await expect(page.locator('#product-type')).toHaveValue('addons');
+    await expect(page.locator('#product-companion-add')).toBeVisible();
     await page.click('#product-companion-add');
     await page.locator('#pick-body [data-pick-product]', { hasText: 'Milk' }).click();
     await expect(page.locator('#product-companions-list')).toContainText('Milk');
