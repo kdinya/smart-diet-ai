@@ -1490,6 +1490,7 @@ test.describe('Smoke: main product name', () => {
     await expect(beetCard).toHaveCount(1);
     await beetCard.locator('.companion-toggle').click();
     await beetCard.locator('[data-composite-ingredient-remove]').click();
+    await page.click('#confirm-ok');
     await expect(beetCard).toHaveCount(0);
     // Back to add-ons with only Mayo: it is offered as the main product, Beetroot is gone.
     await chooseProductType(page, 'addons');
