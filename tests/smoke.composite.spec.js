@@ -160,6 +160,27 @@ const milk = { id: MILK, name: 'Milk', grams: 100, kcal: 64, protein: 3.3, fat: 
     await expect(entry.locator('.food-components-detail .product-addon-item')).toHaveCount(1);
   });
 
+  test('adding an ingredient from a scrolled product editor opens the form at the top', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [pita, chicken], foods: [], weights: [] });
+    await openView(page, 'products');
+    await page.click('#product-new');
+    await page.fill('#food-name', 'Bowl');
+    await chooseProductType(page, 'dish');
+    const box = page.locator('#modal .modal');
+    await page.locator('#composite-add-ingredient').scrollIntoViewIfNeeded();
+    await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await page.click('#composite-add-ingredient');
+    await expect(page.locator('#modal-title')).toHaveText('Add ingredient');
+    await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(page.locator('#pick-product')).toBeInViewport();
+    await page.click('#pick-product');
+    await page.locator('#pick-body [data-pick-product]', { hasText: 'Pita' }).click();
+    await page.click('#food-save');
+    await expect(page.locator('#composite-ingredients-list')).toContainText('Pita');
+    await expect(page.locator('#food-name')).toHaveValue('Bowl');
+  });
+
   test('a new composite ingredient can be saved separately, but existing products have no save option', async ({ page }) => {
     await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [pita], foods: [], weights: [] });
     await openView(page, 'products');

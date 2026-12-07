@@ -8051,6 +8051,11 @@
         }
         syncIngredientProductOption();
         calcSnapshot();
+        // The ingredient form reuses the product editor's window, which is
+        // usually scrolled down to the ingredient list; start at the top so
+        // "Choose from my products" is visible right away.
+        let box = $("#modal .modal");
+        if (box) box.scrollTop = 0;
       }
       function saveIngredient() {
         let name = $("#food-name").value.trim().slice(0, LIM.name);
