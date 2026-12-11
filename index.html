@@ -330,12 +330,6 @@
               aria-live="polite"
             ></p>
           </div>
-          <p
-            id="onboard-auth-status"
-            class="muted"
-            style="font-size: 12px"
-            aria-live="polite"
-          ></p>
           <button
             class="btn"
             id="onboard-auth-submit"
@@ -344,6 +338,12 @@
             data-label-key="signIn"
           >
             Sign in</button
+          ><p
+            id="onboard-auth-status"
+            class="auth-status"
+            role="status"
+            aria-live="polite"
+          ></p
           ><button
             class="btn ghost"
             id="onboarding-auth-back"
@@ -1785,7 +1785,12 @@
                       </button>
                     </div>
                   </div>
-                  <p id="auth-status" class="muted" style="font-size: 13px"></p>
+                  <p
+                    id="auth-status"
+                    class="auth-status"
+                    role="status"
+                    aria-live="polite"
+                  ></p>
                 </div>
                 <p
                   id="sync-status"
@@ -6356,6 +6361,7 @@
               "Adding a product to a meal now opens the same window everywhere, with the meal and day already chosen; when editing a meal entry with add-ons or ingredients, its type can be changed and the entry is recounted.",
               "Changing or removing the main product of a product with add-ons now asks for confirmation.",
               "Improved minor interface details in the product window.",
+              "Sign-in and sign-up now show progress on the button, and a clear message under it points to the field that needs attention.",
             ],
             uk: [
               "Покращено надійність розрахунків і збереження даних страв, тарілок і продуктів із додатками.",
@@ -6374,6 +6380,7 @@
               "Додавання продукту в прийом їжі тепер відкриває однакове вікно звідусіль, з уже вибраними прийомом їжі й днем; під час редагування запису з додатками чи інгредієнтами можна змінити його тип, і запис перераховується.",
               "Зміна чи видалення основного продукту в продукті з додатками тепер потребує підтвердження.",
               "Покращено дрібні деталі інтерфейсу у вікні продукту.",
+              "Під час входу й реєстрації кнопка тепер показує, що запит виконується, а помітне повідомлення під нею вказує на поле, яке треба виправити.",
             ],
           },
         },
@@ -21541,6 +21548,8 @@
             $("#auth-confirm-password").required = authMode === "signup";
             $("#auth-confirm-password").value = "";
             $("#auth-confirm-password-status").classList.add("hidden");
+            clearAuthFieldErrors(AUTH_FIELDS.settings);
+            setAuthStatus($("#auth-status"), "");
           }),
       );
       $$("[data-password-toggle]").forEach((b) => {
@@ -21586,11 +21595,62 @@
           ),
         );
       });
-      function showAuthFeedback(message) {
-        if ($("#onboarding-modal").classList.contains("open"))
-          $("#onboard-auth-status").textContent = message;
-        else toast(message);
+      const AUTH_FIELDS = {
+        onboard: {
+          status: "#onboard-auth-status",
+          submit: "#onboard-auth-submit",
+          name: "#onboard-username",
+          email: "#onboard-auth-email",
+          password: "#onboard-auth-password",
+          confirm: "#onboard-confirm-password",
+        },
+        settings: {
+          status: "#auth-status",
+          submit: "#auth-submit",
+          name: "#auth-signup-name",
+          email: "#auth-email",
+          password: "#auth-password",
+          confirm: "#auth-confirm-password",
+        },
+      };
+      let authBusy = false;
+      function setAuthStatus(el, message, kind = "") {
+        if (!el) return;
+        el.textContent = message || "";
+        el.classList.toggle("is-error", !!message && kind === "error");
+        el.classList.toggle("is-info", !!message && kind === "info");
       }
+      function clearAuthFieldErrors(form) {
+        ["name", "email", "password", "confirm"].forEach((key) => {
+          let input = $(form[key]);
+          input?.classList.remove("input-error");
+          input?.removeAttribute("aria-invalid");
+        });
+      }
+      // Shows the result of a sign-in or sign-up under its button; an error also
+      // marks the field that needs attention and moves the cursor there.
+      function showAuthFeedback(message, form, field = "", kind = "error") {
+        form =
+          form ||
+          ($("#onboarding-modal").classList.contains("open")
+            ? AUTH_FIELDS.onboard
+            : AUTH_FIELDS.settings);
+        setAuthStatus($(form.status), message, kind);
+        let input = field && $(form[field]);
+        if (input) {
+          input.classList.add("input-error");
+          input.setAttribute("aria-invalid", "true");
+          input.focus();
+        }
+      }
+      Object.values(AUTH_FIELDS).forEach((form) =>
+        ["name", "email", "password", "confirm"].forEach((key) =>
+          $(form[key])?.addEventListener("input", (e) => {
+            e.target.classList.remove("input-error");
+            e.target.removeAttribute("aria-invalid");
+          }),
+        ),
+      );
       function authErrorMessage(error, mode) {
         let message = String(
           error?.message || error?.msg || error?.error_description || "",
@@ -21639,24 +21699,57 @@
         mode,
         username = "",
         confirmPassword = "",
+        form = AUTH_FIELDS.settings,
       ) {
+        if (authBusy) return;
         email = String(email || "").trim();
         username = String(username || "").trim();
-        if (!sb) return toast(toastT("connectSupabaseFirst"));
+        clearAuthFieldErrors(form);
+        setAuthStatus($(form.status), "");
+        if (!sb) {
+          showAuthFeedback(toastT("connectSupabaseFirst"), form);
+          return toast(toastT("connectSupabaseFirst"));
+        }
         if (mode === "signup" && !username)
-          return showAuthFeedback(t("usernameRequired"));
-        if (!email || !password) return showAuthFeedback(t("enterCredentials"));
+          return showAuthFeedback(t("usernameRequired"), form, "name");
+        if (!email || !password)
+          return showAuthFeedback(
+            t("enterCredentials"),
+            form,
+            email ? "password" : "email",
+          );
         if (
           mode === "signup" &&
           Array.from(password).length < AUTH_PASSWORD_MIN_LENGTH
         )
           return showAuthFeedback(
             t("passwordTooShort").replace("{n}", AUTH_PASSWORD_MIN_LENGTH),
+            form,
+            "password",
           );
         if (mode === "signup" && !confirmPassword)
-          return showAuthFeedback(t("confirmPasswordRequired"));
+          return showAuthFeedback(t("confirmPasswordRequired"), form, "confirm");
         if (mode === "signup" && password !== confirmPassword)
-          return showAuthFeedback(t("passwordMismatch"));
+          return showAuthFeedback(t("passwordMismatch"), form, "confirm");
+        let submit = $(form.submit);
+        authBusy = true;
+        submit.disabled = true;
+        submit.classList.add("is-busy");
+        submit.setAttribute("aria-busy", "true");
+        setLabelKey(submit, mode === "signin" ? "signingIn" : "creatingAccount");
+        try {
+          await sendAuthRequest(email, password, mode, username, form);
+        } finally {
+          authBusy = false;
+          submit.disabled = false;
+          submit.classList.remove("is-busy");
+          submit.removeAttribute("aria-busy");
+          let current =
+            form === AUTH_FIELDS.onboard ? onboardingAuthMode : authMode;
+          setLabelKey(submit, current === "signin" ? "signIn" : "createAccount");
+        }
+      }
+      async function sendAuthRequest(email, password, mode, username, form) {
         let r;
         try {
           r =
@@ -21671,31 +21764,40 @@
                   },
                 });
         } catch (error) {
-          showAuthFeedback(authErrorMessage(error, mode));
+          showAuthFeedback(authErrorMessage(error, mode), form);
           return;
         }
         if (r?.error) {
-          showAuthFeedback(authErrorMessage(r.error, mode));
+          let message = authErrorMessage(r.error, mode);
+          showAuthFeedback(
+            message,
+            form,
+            message === t("invalidEmail")
+              ? "email"
+              : message === t("invalidLogin")
+                ? "password"
+                : "",
+          );
           return;
         }
         const session = r?.data?.session;
         if (!session) {
           if (mode === "signup") {
-            showAuthFeedback(t("checkEmail"));
+            showAuthFeedback(t("checkEmail"), form, "", "info");
             return;
           }
-          showAuthFeedback(t("signInFailed"));
+          showAuthFeedback(t("signInFailed"), form);
           return;
         }
         user = session.user || r.data.user || null;
         if (!user) {
-          showAuthFeedback(t("signInFailed"));
+          showAuthFeedback(t("signInFailed"), form);
           return;
         }
         recordAppOpen();
         switchDietitianChat();
-        $("#auth-status").textContent = t("signedIn");
-        $("#onboard-auth-status").textContent = "";
+        setAuthStatus($("#auth-status"), t("signedIn"));
+        setAuthStatus($("#onboard-auth-status"), "");
         renderAuth();
         $("#auth-password").value = "";
         $("#onboard-auth-password").value = "";
@@ -21730,6 +21832,7 @@
           authMode,
           $("#auth-signup-name").value.trim(),
           $("#auth-confirm-password").value,
+          AUTH_FIELDS.settings,
         );
       $("#onboard-auth-submit").onclick = () =>
         submitAuth(
@@ -21738,6 +21841,7 @@
           onboardingAuthMode,
           $("#onboard-username").value.trim(),
           $("#onboard-confirm-password").value,
+          AUTH_FIELDS.onboard,
         );
       $("#auth-out").onclick = async () => {
         if (signingOut) return;
@@ -21762,7 +21866,7 @@
           renderAuth();
           renderFriends();
           renderInbox();
-          $("#auth-status").textContent = t("signedOut");
+          setAuthStatus($("#auth-status"), t("signedOut"));
           render();
         } catch (e) {
           toast(t("signOutError"));
@@ -23212,7 +23316,8 @@
             onboardingAuthMode === "signup"
               ? "new-password"
               : "current-password";
-          $("#onboard-auth-status").textContent = "";
+          setAuthStatus($("#onboard-auth-status"), "");
+          clearAuthFieldErrors(AUTH_FIELDS.onboard);
           $("#onboard-username-field").classList.toggle(
             "hidden",
             onboardingAuthMode !== "signup",

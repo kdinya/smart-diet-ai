@@ -1282,6 +1282,39 @@ button {
   font-size: 12px;
   line-height: 1.4;
 }
+.auth-status {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.auth-status:empty {
+  display: none;
+}
+.auth-status.is-error,
+.auth-status.is-info {
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-weight: 600;
+}
+.auth-status.is-error {
+  background: #fdecea;
+  color: #c62828;
+}
+.auth-status.is-info {
+  background: var(--mint);
+  color: var(--green);
+}
+input.input-error,
+.field input.input-error,
+.field input.input-error:focus {
+  border-color: #c62828;
+  box-shadow: 0 0 0 3px #c628281f;
+}
+.btn.is-busy {
+  cursor: progress;
+  opacity: 0.75;
+}
 .notice {
   border-radius: 12px;
   background: #f5f7f1;

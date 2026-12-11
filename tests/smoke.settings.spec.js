@@ -569,6 +569,71 @@ test.describe('Smoke: first-run setup', () => {
     expect((await readStore(page)).synced?.uid).toBeUndefined();
   });
 
+  test('sign-in shows progress on the button and a clear error under it', async ({ page }) => {
+    const backend = createBackend();
+    await mockSupabase(page, backend);
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route(`${SUPABASE_URL}/auth/v1/token**`, async (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fallback();
+      await held;
+      return route.fallback();
+    });
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openApp(page, { prefs: { ...BASE_PREFS, setupComplete: false, setupDismissed: false }, foods: [], weights: [] });
+    await page.locator('#onboarding-choice-signin').click();
+    const submit = page.locator('#onboard-auth-submit');
+    const status = page.locator('#onboard-auth-status');
+    await expect(status).toBeHidden();
+    await page.fill('#onboard-auth-email', 'alice@example.test');
+    await page.fill('#onboard-auth-password', 'wrong-password');
+    await submit.click();
+    await expect(submit).toBeDisabled();
+    await expect(submit).toHaveText('Signing in…');
+    await expect(submit).toHaveAttribute('aria-busy', 'true');
+    release();
+    await expect(status).toHaveText('Incorrect email address or password.');
+    await expect(status).toHaveClass(/is-error/);
+    await expect(submit).toBeEnabled();
+    await expect(submit).toHaveText('Sign in 🚪');
+    await expect(page.locator('#onboard-auth-password')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#onboard-auth-password')).toBeFocused();
+    const [buttonBox, statusBox] = await Promise.all([submit.boundingBox(), status.boundingBox()]);
+    expect(statusBox.y).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height);
+    expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(360);
+    await page.fill('#onboard-auth-password', 'another-password');
+    await expect(page.locator('#onboard-auth-password')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('a missing signup field is marked and focused in the onboarding and in Settings', async ({ page }) => {
+    const backend = createBackend();
+    await mockSupabase(page, backend);
+    await openApp(page, { prefs: { ...BASE_PREFS, setupComplete: false, setupDismissed: false }, foods: [], weights: [] });
+    await page.locator('#onboarding-choice-signup').click();
+    await page.fill('#onboard-username', 'Alice');
+    await page.fill('#onboard-auth-email', 'new@example.test');
+    await page.fill('#onboard-auth-password', PASSWORD);
+    await page.locator('#onboard-auth-submit').click();
+    await expect(page.locator('#onboard-auth-status')).toHaveClass(/is-error/);
+    await expect(page.locator('#onboard-confirm-password')).toHaveClass(/input-error/);
+    await expect(page.locator('#onboard-confirm-password')).toBeFocused();
+    expect(backend.authEvents).toEqual([]);
+    await page.evaluate(() => closeOnboarding());
+    await openView(page, 'settings');
+    await page.locator('[data-auth="signup"]').click();
+    await page.fill('#auth-signup-name', '');
+    await page.fill('#auth-email', 'new@example.test');
+    await page.fill('#auth-password', PASSWORD);
+    await page.fill('#auth-confirm-password', PASSWORD);
+    await page.locator('#auth-submit').click();
+    await expect(page.locator('#auth-status')).toHaveText('Enter a username to create an account.');
+    await expect(page.locator('#auth-status')).toHaveClass(/is-error/);
+    await expect(page.locator('#auth-signup-name')).toBeFocused();
+    await page.locator('[data-auth="signin"]').click();
+    await expect(page.locator('#auth-status')).toBeHidden();
+    expect(backend.authEvents).toEqual([]);
+  });
+
   test('network errors during sign-in return a retryable message without creating a session', async ({ page }) => {
     const backend = createBackend();
     backend.authNetworkFailure = 'signin';
