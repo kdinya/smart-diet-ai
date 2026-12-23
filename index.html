@@ -1047,6 +1047,12 @@
                     ><span data-i18n="weightTrend">Weight trend</span>
                   </button>
                 </div>
+                <button
+                  type="button"
+                  class="btn small secondary weight-plan-switch hidden"
+                  id="weight-plan-switch"
+                  data-action="weight-plan-switch"
+                ></button>
               </div>
               <div class="card tip">
                 <div
@@ -3514,6 +3520,46 @@
           style="font-size: 13px; line-height: 1.5; margin: 0"
         ></p>
         <div class="weight-goal-grid">
+          <div class="weight-goal-plan hidden" id="weight-goal-plan">
+            <div class="field">
+              <label for="weight-goal-target" data-i18n="targetWeight"
+                >Target weight, kg</label
+              ><input
+                id="weight-goal-target"
+                type="number"
+                min="30"
+                max="300"
+                step="0.1"
+                inputmode="decimal"
+              />
+            </div>
+            <div class="field">
+              <label for="weight-goal-pace" data-i18n="pace">Goal pace</label
+              ><select id="weight-goal-pace">
+                <option value="10" data-i18n="pace10">Gentle (-10%)</option>
+                <option value="20" data-i18n="pace20">Optimal (-20%)</option>
+                <option value="25" data-i18n="pace25">Maximum (-25%)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="weight-goal-activity" data-i18n="activity"
+                >Activity level</label
+              ><select id="weight-goal-activity">
+                <option value="low" data-i18n="activityLow">Low</option>
+                <option value="light" data-i18n="activityLight">Light</option>
+                <option value="moderate" data-i18n="activityModerate">
+                  Moderate
+                </option>
+                <option value="high" data-i18n="activityHigh">High</option>
+              </select>
+            </div>
+            <p
+              class="muted weight-goal-plan-preview"
+              id="weight-goal-plan-preview"
+              role="status"
+              aria-live="polite"
+            ></p>
+          </div>
           <div class="field weight-goal-calories">
             <label for="weight-goal-kcal" data-i18n="caloriesDay"
               >Calories/day</label
@@ -6317,10 +6363,12 @@
             en: [
               "When adding a dish to a meal, you can choose how to count it: as a product with add-ons, a plate or a recipe dish; the saved type is selected by default.",
               "In a recipe or plate, the product's own part that is not saved in My products can be changed with the pencil button next to the trash; it also follows the product's new name.",
+              "The weight card on the home screen can switch you to maintaining your current weight and, while maintaining, back to weight loss with a new target, pace and activity level; calories and macros across the app update after you confirm.",
             ],
             uk: [
               "Під час додавання страви в прийом їжі можна вибрати, як її рахувати: як продукт із додатками, тарілку чи страву за рецептом; за замовчуванням вибрано збережений тип.",
               "У страві за рецептом і тарілці власну частину продукту, якої немає в «Моїх продуктах», можна змінити кнопкою олівця поруч із кошиком; вона також бере нову назву продукту.",
+              "Картка ваги на головній дає змогу перейти на підтримку поточної ваги, а під час підтримки — продовжити схуднення з новою бажаною вагою, темпом і рівнем активності; калорії та БЖВ у застосунку оновлюються після підтвердження.",
             ],
           },
           fixed: {
@@ -11390,6 +11438,16 @@
               )
             : t("weightFromProfile")
           : t("noWeight");
+        let planSwitch = $("#weight-plan-switch");
+        if (planSwitch) {
+          planSwitch.classList.toggle(
+            "hidden",
+            isPediatricProfile(p) || !(planWeight(p) > 0),
+          );
+          planSwitch.textContent = t(
+            isMaintenance(p) ? "resumeLossAction" : "maintainCurrentAction",
+          );
+        }
         $("#weight-history").innerHTML =
           historyRows
             .slice(0, 3)
@@ -14318,6 +14376,9 @@
       function weightGoalMacroValues(kcal, recommendation) {
         let p = {
             ...state.prefs,
+            ...(Number(recommendation && recommendation.targetWeight) > 0
+              ? { targetWeight: Number(recommendation.targetWeight) }
+              : {}),
             currentWeight:
               Number(recommendation && recommendation.weight) ||
               +state.prefs.currentWeight ||
@@ -14357,8 +14418,11 @@
             raw.length > 0 &&
             Number.isFinite(kcal) &&
             kcal > 0 &&
-            kcal < min;
-        btn.disabled = low;
+            kcal < min,
+          planIncomplete =
+            activeWeightGoalRecommendation?.kind === "resume-loss" &&
+            !activeWeightGoalRecommendation.baseRecommendation;
+        btn.disabled = low || planIncomplete;
         hint.classList.toggle("hidden", !low);
         hint.textContent = low
           ? t("goalMinHint").replace(/\{min\}/g, String(min))
@@ -14411,31 +14475,54 @@
         activeWeightGoalRecommendation = recommendation;
         let kind = recommendation.kind || "weight-review",
           titleKey =
-            kind === "maintenance-transition"
+            kind === "maintain-current"
+              ? "maintainCurrentTitle"
+              : kind === "resume-loss"
+                ? "resumeLossTitle"
+                : kind === "maintenance-transition"
               ? "goalReachedReviewTitle"
               : kind === "maintenance-trend"
                 ? "maintenanceTrendReviewTitle"
                 : "weightGoalReviewTitle",
           hintKey =
-            kind === "maintenance-transition"
+            kind === "maintain-current"
+              ? "maintainCurrentHint"
+              : kind === "resume-loss"
+                ? "resumeLossHint"
+                : kind === "maintenance-transition"
               ? "goalReachedReviewHint"
               : kind === "maintenance-trend"
                 ? "maintenanceTrendReviewHint"
                 : "weightGoalReviewHint",
           applyKey =
-            kind === "maintenance-transition"
+            kind === "maintain-current"
+              ? "maintainCurrentApply"
+              : kind === "resume-loss"
+                ? "resumeLossApply"
+                : kind === "maintenance-transition"
               ? "goalReachedSwitch"
               : kind === "maintenance-trend"
                 ? "maintenanceTrendApply"
                 : "weightPlanApply",
           keepKey =
-            kind === "maintenance-transition"
+            kind === "maintain-current" || kind === "resume-loss"
+              ? "cancel"
+              : kind === "maintenance-transition"
               ? "goalReachedKeep"
               : kind === "maintenance-trend"
                 ? "maintenanceTrendKeep"
                 : "weightPlanKeep",
           message;
-        if (kind === "maintenance-transition") {
+        if (kind === "maintain-current")
+          message = t("maintainCurrentMessage")
+            .replace("{weight}", Number(recommendation.weight).toFixed(1))
+            .replace("{suggested}", String(recommendation.kcal));
+        else if (kind === "resume-loss")
+          message = t("resumeLossMessage").replace(
+            "{weight}",
+            Number(recommendation.weight).toFixed(1),
+          );
+        else if (kind === "maintenance-transition") {
           message = t("goalReachedReviewMessage")
             .replace("{weight}", Number(recommendation.weight).toFixed(1))
             .replace("{target}", Number(recommendation.target).toFixed(1))
@@ -14463,16 +14550,166 @@
         $("#weight-goal-hint").textContent = t(hintKey);
         $("#weight-goal-apply").textContent = t(applyKey);
         $("#weight-goal-cancel").textContent = t(keepKey);
-        $("#weight-goal-kcal").value = String(recommendation.kcal);
-        renderWeightGoalMacros();
-        updateWeightGoalSaveState();
+        $("#weight-goal-plan").classList.toggle(
+          "hidden",
+          kind !== "resume-loss",
+        );
+        if (kind === "resume-loss") {
+          $("#weight-goal-target").value =
+            Number(recommendation.targetWeight) > 0
+              ? String(recommendation.targetWeight)
+              : "";
+          $("#weight-goal-pace").value = String(recommendation.pace);
+          $("#weight-goal-activity").value = recommendation.activity;
+          renderResumeLossPlan();
+        } else {
+          $("#weight-goal-kcal").value = String(recommendation.kcal);
+          renderWeightGoalMacros();
+          updateWeightGoalSaveState();
+        }
         $("#weight-goal-modal").classList.add("open");
         updateScrollLock();
-        $("#weight-goal-kcal").focus({ preventScroll: true });
+        (kind === "resume-loss" && !$("#weight-goal-target").value
+          ? $("#weight-goal-target")
+          : $("#weight-goal-kcal")
+        ).focus({ preventScroll: true });
       }
+      function maintainCurrentRecommendation() {
+        let p = state.prefs || {},
+          weight = planWeight(p);
+        if (isPediatricProfile(p) || !(weight > 0)) return null;
+        let rec = formulaRecommendation({
+          ...p,
+          pace: 0,
+          currentWeight: weight,
+          maintenanceGoalsCustom: false,
+        });
+        if (!rec) return null;
+        return {
+          kind: "maintain-current",
+          weight,
+          kcal: rec.kcal,
+          protein: rec.protein,
+          fat: rec.fat,
+          carbs: rec.carbs,
+          tdee: rec.tdee,
+          maintenance: true,
+          baseRecommendation: rec,
+        };
+      }
+      function resumeLossPlan(targetWeight, pace, activity) {
+        let p = state.prefs || {},
+          weight = planWeight(p),
+          target = Math.round((Number(targetWeight) || 0) * 10) / 10,
+          plan = {
+            kind: "resume-loss",
+            weight,
+            targetWeight: target > 0 ? target : null,
+            pace: [10, 20, 25].includes(+pace) ? +pace : 20,
+            activity: ["low", "light", "moderate", "high"].includes(activity)
+              ? activity
+              : "low",
+            baseRecommendation: null,
+            reason: "",
+          };
+        if (!(target > 0)) return { ...plan, reason: "paceNeedTarget" };
+        if (target < 30 || target > 300)
+          return { ...plan, reason: "profileRange" };
+        if (target >= weight) return { ...plan, reason: "resumeLossTargetHigh" };
+        if (p.height && target / Math.pow(p.height / 100, 2) < 18.5)
+          return { ...plan, reason: "targetTooLow" };
+        let rec = formulaRecommendation({
+          ...p,
+          pace: plan.pace,
+          activity: plan.activity,
+          targetWeight: target,
+          currentWeight: weight,
+        });
+        if (!rec || rec.maintenance)
+          return { ...plan, reason: "planMissingMaintain" };
+        return {
+          ...plan,
+          kcal: rec.kcal,
+          protein: rec.protein,
+          fat: rec.fat,
+          carbs: rec.carbs,
+          tdee: rec.tdee,
+          paceKg: rec.pace,
+          baseRecommendation: rec,
+        };
+      }
+      function resumeLossReasonText(plan) {
+        return t(plan.reason || "planMissingMaintain").replace(
+          "{weight}",
+          Number(plan.weight).toFixed(1),
+        );
+      }
+      function renderResumeLossPlan() {
+        let plan = resumeLossPlan(
+          $("#weight-goal-target").value,
+          $("#weight-goal-pace").value,
+          $("#weight-goal-activity").value,
+        );
+        activeWeightGoalRecommendation = plan;
+        $("#weight-goal-kcal").value = plan.baseRecommendation
+          ? String(plan.kcal)
+          : "";
+        $("#weight-goal-plan-preview").textContent = plan.baseRecommendation
+          ? t("pacePreview").replace("{pace}", String(plan.paceKg))
+          : resumeLossReasonText(plan);
+        renderWeightGoalMacros();
+        updateWeightGoalSaveState();
+      }
+      ["weight-goal-target", "weight-goal-pace", "weight-goal-activity"].forEach(
+        (id) =>
+          $("#" + id).addEventListener(
+            id === "weight-goal-target" ? "input" : "change",
+            () => {
+              if (activeWeightGoalRecommendation?.kind === "resume-loss")
+                renderResumeLossPlan();
+            },
+          ),
+      );
+      function openWeightPlanSwitch() {
+        let p = state.prefs || {};
+        if (isPediatricProfile(p)) {
+          toast(t("pediatricGoalNotice"));
+          return;
+        }
+        if (!(ageOf(p) && p.height && planWeight(p) > 0)) {
+          toast(t("planMissingMaintain"));
+          return;
+        }
+        if (isMaintenance(p)) {
+          let weight = planWeight(p),
+            target = Number(p.targetWeight);
+          openWeightGoalReview(
+            resumeLossPlan(
+              target > 0 && target < weight ? target : null,
+              getProfileBasePace(p),
+              p.activity || "low",
+            ),
+          );
+          return;
+        }
+        let rec = maintainCurrentRecommendation();
+        if (!rec) {
+          toast(t("planMissingMaintain"));
+          return;
+        }
+        openWeightGoalReview(rec);
+      }
+
       function applyWeightGoalReview() {
         if (isPediatricProfile(state.prefs)) {
           toast(t("pediatricGoalNotice"));
+          return false;
+        }
+        if (
+          activeWeightGoalRecommendation?.kind === "resume-loss" &&
+          !activeWeightGoalRecommendation.baseRecommendation
+        ) {
+          toast(resumeLossReasonText(activeWeightGoalRecommendation));
           return false;
         }
         let raw = $("#weight-goal-kcal").value.trim(),
@@ -14513,7 +14750,27 @@
             protein === Number(base.protein) &&
             fat === Number(base.fat) &&
             carbs === Number(base.carbs);
-        if (kind === "maintenance-transition") {
+        if (kind === "resume-loss") {
+          let plan = activeWeightGoalRecommendation;
+          state.prefs = {
+            ...state.prefs,
+            kcal,
+            protein,
+            carbs,
+            fat,
+            targetWeight: plan.targetWeight,
+            activity: plan.activity,
+            pace: plan.pace,
+            basePace: plan.pace,
+            maintenanceGoalsCustom: false,
+            goalReachedFor: null,
+            recommendation: base,
+            lastPlanReviewDate: iso(),
+          };
+        } else if (
+          kind === "maintenance-transition" ||
+          kind === "maintain-current"
+        ) {
           state.prefs = {
             ...state.prefs,
             kcal,
@@ -15366,6 +15623,8 @@
         "#food-method",
         "#pref-bot-side",
         "#pref-bot-frequency",
+        "#weight-goal-pace",
+        "#weight-goal-activity",
       ].forEach((id) => {
         let el = $(id);
         if (el) enhanceSelect(el);
@@ -17413,6 +17672,7 @@
             );
           }
           if (a.dataset.action === "add-weight") openModal("weight");
+          if (a.dataset.action === "weight-plan-switch") openWeightPlanSwitch();
           if (a.dataset.action === "open-weight-history") openWeightHistory();
           if (a.dataset.action === "open-ask") openAsk();
         }
