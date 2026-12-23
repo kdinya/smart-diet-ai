@@ -1371,8 +1371,9 @@ test('home weight card switches to maintaining the current weight and back to we
     }
   });
   const loss = await page.evaluate(() => formulaRecommendation({ ...state.prefs, pace: 10, activity: 'moderate', targetWeight: 78, currentWeight: 85 }));
+  const activeMaintenance = await page.evaluate(() => formulaRecommendation({ ...state.prefs, pace: 0, activity: 'moderate', currentWeight: 85 }));
   expect(loss.maintenance).toBe(false);
-  expect(loss.kcal).toBeLessThan(maintenance.kcal);
+  expect(loss.kcal).toBeLessThan(activeMaintenance.kcal);
   await expect(page.locator('#weight-goal-kcal')).toHaveValue(String(loss.kcal));
   await expect(page.locator('#weight-goal-protein')).toHaveText(String(loss.protein));
   await expect(page.locator('#weight-goal-plan-preview')).toContainText(`about ${loss.pace} kg/week`);
