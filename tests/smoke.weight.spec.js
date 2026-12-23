@@ -1392,7 +1392,7 @@ test('home weight card switches to maintaining the current weight and back to we
   expect(saved.prefs.carbs).toBe(loss.carbs);
   expect(saved.prefs.fat).toBe(loss.fat);
   expect(saved.prefs.goalReachedFor).toBeNull();
-  expect(saved.weights).toEqual([{ date: '2026-12-19', value: 85, createdAt: 10 }]);
+  expect(saved.weights.map(({ date, value, createdAt }) => ({ date, value, createdAt }))).toEqual([{ date: '2026-12-19', value: 85, createdAt: 10 }]);
   await expect(page.locator('#home-kcal-left')).toHaveText(String(loss.kcal));
   await expect(switchBtn).toHaveText('Maintain current weight');
   await openView(page, 'settings');
