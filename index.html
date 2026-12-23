@@ -6332,6 +6332,7 @@
               "A main product removed from the ingredients no longer comes back when the product type is switched.",
               "A recipe or plate no longer keeps old values of an ingredient after that product is edited in My products.",
               "A recipe or plate received from a friend now also saves its ingredients to My products; an ingredient or product whose name is already taken is saved with \"(copy)\" added.",
+              "Editing a recipe dish in a meal no longer turns the eaten part into the whole bowl when an ingredient is changed, unticked or the way of counting is switched; the eaten grams stay as entered.",
             ],
             uk: [
               "Імпорт резервної копії тепер зберігає інгредієнти страв, додатки, позначки перевірки та склад записів.",
@@ -6341,6 +6342,7 @@
               "Основний продукт, видалений з інгредієнтів, більше не повертається під час зміни типу продукту.",
               "Страва за рецептом і тарілка більше не тримають старі дані інгредієнта після редагування цього продукту в «Моїх продуктах».",
               "Страва за рецептом чи тарілка від друга тепер зберігає й свої інгредієнти в «Мої продукти»; інгредієнт або продукт із уже зайнятою назвою зберігається з позначкою «(копія)».",
+              "Редагування страви за рецептом у прийомі їжі більше не перетворює з'їдену частину на всю миску при зміні чи знятті галочки з інгредієнта або зміні способу розрахунку; з'їдені грами лишаються такими, як введено.",
             ],
           },
           improved: {
@@ -9664,7 +9666,8 @@
       let foodComponents = [],
         foodComponentGrams = new Map(),
         foodComponentEnabled = new Map(),
-        foodPlateMode = false;
+        foodPlateMode = false,
+        foodDishEatenGrams = false;
       function foodEntryHasBase() {
         return foodComponents.some((c) => c.isBase || c.id === "__base__");
       }
@@ -9743,7 +9746,30 @@
           };
         });
       }
+      // A recipe entry keeps the grams that were eaten when an ingredient of the
+      // bowl changes; only the nutrition per gram follows the new recipe.
+      function foodDishKeepsEatenGrams() {
+        return (
+          foodDishEatenGrams &&
+          modalMode === "food" &&
+          !!editingFoodId &&
+          foodComponents.length > 0 &&
+          !foodEntryHasBase() &&
+          !isFoodPlateEntry() &&
+          +$("#food-grams").value > 0
+        );
+      }
       function updateFoodComponentsCalc(skipGrams = false) {
+        if (foodDishKeepsEatenGrams()) {
+          let tot = foodDishEntry(+$("#food-grams").value);
+          $("#food-kcal").value = calcFmt("kcal", tot.kcal);
+          $("#food-protein").value = calcFmt("protein", tot.protein);
+          $("#food-fat").value = calcFmt("fat", tot.fat);
+          $("#food-carbs").value = calcFmt("carbs", tot.carbs);
+          refreshFoodMainTotal();
+          calcSnapshot();
+          return;
+        }
         let n =
             modalMode === "food" && modalFoodPortions > 0
               ? modalFoodPortions
@@ -9842,7 +9868,11 @@
             : modalFoodPortions > 0
               ? modalFoodPortions
               : 1,
-          r = (v) => Math.round(v * 10) / 10;
+          r = (v) => Math.round(v * 10) / 10,
+          bowl = foodDishKeepsEatenGrams()
+            ? items.reduce((sum, c) => sum + (c.enabled !== false ? +c.grams || 0 : 0), 0)
+            : 0;
+        if (bowl > 0) n *= +$("#food-grams").value / bowl;
         return items.map((c) => {
           let m = hasBase && !c.isBase ? 1 : n,
             g = +c.grams || 0,
@@ -12927,6 +12957,7 @@
       // Loads the parts of a diary entry being edited into the meal window.
       function loadFoodEditComponents(foodToEdit) {
         let comps = entryComponents(foodToEdit);
+        foodDishEatenGrams = false;
         if (comps && comps.length) {
           let portions = foodPortions(foodToEdit),
             savedProduct = findProduct(foodToEdit.name);
@@ -12964,6 +12995,15 @@
             foodComponentEnabled = new Map(
               foodComponents.map((c) => [c.id, c.enabled !== false]),
             );
+            // Eaten part of a bowl: the entry grams differ from the whole recipe.
+            let bowlTotal = foodComponents.reduce(
+              (sum, c) => sum + (c.enabled !== false ? +c.baseGrams || 0 : 0),
+              0,
+            );
+            foodDishEatenGrams =
+              !foodPlateMode &&
+              +foodToEdit.grams > 0 &&
+              Math.abs(bowlTotal - +foodToEdit.grams) > 0.5;
             let base = portionBase();
             modalFoodPortions = foodPortions(foodToEdit) || (base > 0 && +foodToEdit.grams > 0 ? Math.round((+foodToEdit.grams / base) * 100) / 100 : 1);
             fillPortionSelect($("#food-portions"), modalFoodPortions);
