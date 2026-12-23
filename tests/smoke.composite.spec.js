@@ -554,6 +554,49 @@ test.describe('Smoke: composite dish display and ingredient editing', () => {
     expect(await page.evaluate(() => state.products.find(p => p.name === 'Oatmeal bowl').grams)).toBe(160);
   });
 
+  test('editing an eaten part of a recipe bowl keeps the eaten grams when ingredients or the counting method change', async ({ page }) => {
+    const item = (id, name, kcal, protein, fat, carbs) => ({ id, name, grams: 100, kcal, protein, fat, carbs });
+    const potato = item('a1111111-1111-4111-8111-111111111111', 'Potato', 77, 2, 0.1, 17);
+    const egg = item('a2222222-2222-4222-8222-222222222222', 'Egg', 155, 13, 11, 1);
+    const mayo = item('a3333333-3333-4333-8333-333333333333', 'Mayo', 680, 1, 75, 1);
+    const olivier = { id: 'a4444444-4444-4444-8444-444444444444', name: 'Olivier', grams: 3000, kcal: 4665, protein: 134, fat: 304, carbs: 350, components: [
+      { id: potato.id, name: 'Potato', grams: 2000, kcal: 1540, protein: 40, fat: 2, carbs: 340 },
+      { id: egg.id, name: 'Egg', grams: 700, kcal: 1085, protein: 91, fat: 77, carbs: 7 },
+      { id: mayo.id, name: 'Mayo', grams: 300, kcal: 2040, protein: 3, fat: 225, carbs: 3 },
+    ] };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [potato, egg, mayo, olivier], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Olivier')));
+    await page.fill('#pick-grams', '300');
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods[0]?.grams)).toBe(300);
+    expect(await page.evaluate(() => state.foods[0].kcal)).toBe(467);
+
+    await openView(page, 'diary');
+    await page.locator('#diary-meals [data-edit-food]').click();
+    await expect(page.locator('#food-grams')).toHaveValue('300');
+    await expect(page.locator('#food-kcal')).toHaveValue('467');
+    for (const id of [potato.id, egg.id, mayo.id]) await page.locator(`#food-components-list [data-companion-toggle="${id}"]`).click();
+    // The bowl is entered whole; changing it keeps 300 g eaten and recounts them.
+    await page.locator(`#food-components-list [data-component-grams="${egg.id}"]`).fill('600');
+    await expect(page.locator('#food-grams')).toHaveValue('300');
+    await expect(page.locator('#food-kcal')).toHaveValue('467');
+    await page.locator(`#food-components-list [data-component-toggle="${mayo.id}"]`).uncheck();
+    await expect(page.locator('#food-grams')).toHaveValue('300');
+    await expect(page.locator('#food-kcal')).toHaveValue('285');
+    await page.locator(`#food-components-list [data-component-toggle="${mayo.id}"]`).check();
+    await expect(page.locator('#food-kcal')).toHaveValue('467');
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    await expect.poll(() => page.evaluate(() => [state.foods[0].grams, state.foods[0].kcal])).toEqual([300, 467]);
+
+    // Counting the eaten part as a plate keeps the eaten amounts of each ingredient.
+    await page.locator('#diary-meals [data-edit-food]').click();
+    await page.evaluate(() => changeFoodEntryMethod('plate'));
+    await expect(page.locator('#food-grams')).toHaveValue('300');
+    await expect(page.locator('#food-kcal')).toHaveValue('467');
+    expect(await page.locator('#food-components-list [data-component-grams]').evaluateAll((els) => els.map((el) => el.value))).toEqual(['206.9', '62.1', '31']);
+  });
+
   test('a diary dish keeps its saved ingredient amounts when the product gains a new ingredient later', async ({ page }) => {
     const today = new Date().toLocaleDateString('en-CA');
     const bowl = {
