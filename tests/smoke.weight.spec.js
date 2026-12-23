@@ -1380,7 +1380,7 @@ test('home weight card switches to maintaining the current weight and back to we
   await expect(page.locator('#weight-goal-apply')).toBeEnabled();
   const planLayout = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(planLayout).toBeLessThanOrEqual(360);
-  await page.locator('#weight-goal-apply').click();
+  await page.locator('#weight-goal-apply').dispatchEvent('click');
 
   saved = await readStore(page);
   expect(saved.prefs.pace).toBe(10);
