@@ -6381,6 +6381,7 @@
               "A recipe or plate no longer keeps old values of an ingredient after that product is edited in My products.",
               "A recipe or plate received from a friend now also saves its ingredients to My products; an ingredient or product whose name is already taken is saved with \"(copy)\" added.",
               "Editing a recipe dish in a meal no longer turns the eaten part into the whole bowl when an ingredient is changed, unticked or the way of counting is switched; the eaten grams stay as entered.",
+              "Editing a meal entry with add-ons now shows only the main product in its fields, so its grams and nutrition can be changed separately from the add-ons.",
             ],
             uk: [
               "Імпорт резервної копії тепер зберігає інгредієнти страв, додатки, позначки перевірки та склад записів.",
@@ -6391,6 +6392,7 @@
               "Страва за рецептом і тарілка більше не тримають старі дані інгредієнта після редагування цього продукту в «Моїх продуктах».",
               "Страва за рецептом чи тарілка від друга тепер зберігає й свої інгредієнти в «Мої продукти»; інгредієнт або продукт із уже зайнятою назвою зберігається з позначкою «(копія)».",
               "Редагування страви за рецептом у прийомі їжі більше не перетворює з'їдену частину на всю миску при зміні чи знятті галочки з інгредієнта або зміні способу розрахунку; з'їдені грами лишаються такими, як введено.",
+              "Редагування запису з додатками в прийомі їжі тепер показує в полях лише основний продукт, тож його грами й поживність можна змінити окремо від додатків.",
             ],
           },
           improved: {
@@ -9808,6 +9810,12 @@
         );
       }
       function updateFoodComponentsCalc(skipGrams = false) {
+        if (foodAddonsMainEdit()) {
+          fillFoodMainFields();
+          refreshFoodMainTotal();
+          calcSnapshot();
+          return;
+        }
         if (foodDishKeepsEatenGrams()) {
           let tot = foodDishEntry(+$("#food-grams").value);
           $("#food-kcal").value = calcFmt("kcal", tot.kcal);
@@ -9836,12 +9844,79 @@
         refreshFoodMainTotal();
         calcSnapshot();
       }
+      // An entry with add-ons keeps the main product in the fields; the add-ons
+      // have their own amounts below and the entry total is their sum.
+      let foodMainTouched = false,
+        foodAddonsOpenTotal = null;
+      function foodAddonsMainEdit() {
+        return (
+          modalMode === "food" && foodComponents.length > 0 && foodEntryHasBase()
+        );
+      }
+      function foodBaseComponent() {
+        return foodComponents.find((c) => c.isBase || c.id === "__base__");
+      }
+      function fillFoodMainFields() {
+        let m = foodEatenParts().find((c) => c.isBase);
+        if (!m) return;
+        $("#food-grams").value = calcFmt("grams", m.grams);
+        $("#food-kcal").value = calcFmt("kcal", m.kcal);
+        $("#food-protein").value = calcFmt("protein", m.protein);
+        $("#food-fat").value = calcFmt("fat", m.fat);
+        $("#food-carbs").value = calcFmt("carbs", m.carbs);
+      }
+      // The values typed for the main product become its part of the entry.
+      function syncFoodBaseFromFields() {
+        let b = foodBaseComponent();
+        if (!b) return;
+        let v = (id) => {
+            let x = +$("#" + id).value;
+            return Number.isFinite(x) && x > 0 ? x : 0;
+          },
+          g = v("food-grams"),
+          unit = portionBase(),
+          n = modalFoodPortions > 0 ? modalFoodPortions : 1;
+        if (unit > 0 && g > 0) {
+          let np = Math.round((g / unit) * 100) / 100;
+          if (np > 0) n = np;
+        }
+        modalFoodPortions = n;
+        if (!$("#portion-field").classList.contains("hidden"))
+          fillPortionSelect($("#food-portions"), n);
+        b.grams = g / n;
+        b.baseGrams = b.grams;
+        [
+          ["kcal", "food-kcal"],
+          ["protein", "food-protein"],
+          ["fat", "food-fat"],
+          ["carbs", "food-carbs"],
+        ].forEach(([k, id]) => {
+          let x = v(id) / n;
+          b[k] = x;
+          b["base" + k[0].toUpperCase() + k.slice(1)] = x;
+        });
+        foodComponentGrams.set(b.id, b.grams);
+      }
+      function foodAddonsEntryTotal() {
+        let tot = { grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 };
+        foodEatenParts()
+          .filter((c) => c.enabled)
+          .forEach((c) => {
+            for (let k in tot) tot[k] += +c[k] || 0;
+          });
+        for (let k in tot) tot[k] = Math.round(tot[k] * 10) / 10;
+        return tot;
+      }
       function foodAddonUnit(c) {
         let p = companionProduct(c.id);
         return p && +p.grams > 0 ? +p.grams : 100;
       }
       function foodTotalBlockHtml() {
         let r = (v) => Math.round(v * 10) / 10;
+        if (foodAddonsMainEdit()) {
+          let tot = foodAddonsEntryTotal();
+          return `<div class="companion-summary food-total-card" data-food-total><span class="companion-summary-label">${t("entryTotalLabel")}:</span> <span class="companion-summary-kcal"><strong>${Math.round(tot.kcal)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(tot.grams)} ${t("g")} · ${t("proteinShort")} ${r(tot.protein)} · ${t("fatShort")} ${r(tot.fat)} · ${t("carbsShort")} ${r(tot.carbs)} ${t("g")}</span></div>`;
+        }
         return `<div class="companion-summary food-total-card" data-food-total><span class="companion-summary-label">${t(isFoodPlateEntry() ? "plateTotalLabel" : "entryTotalLabel")}:</span> <span class="companion-summary-kcal"><strong>${Math.round(+$("#food-kcal").value || 0)}</strong> ${t("kcal")}</span> · <span class="companion-summary-macros">${r(+$("#food-grams").value || 0)} ${t("g")} · ${t("proteinShort")} ${r(+$("#food-protein").value || 0)} · ${t("fatShort")} ${r(+$("#food-fat").value || 0)} · ${t("carbsShort")} ${r(+$("#food-carbs").value || 0)} ${t("g")}</span></div>`;
       }
       // An edited entry with add-ons: the main part, the enabled add-ons and the
@@ -9862,13 +9937,7 @@
             carbs: (+b.carbs || 0) * f * n,
           },
           add = { grams: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 },
-          all = {
-            grams: +$("#food-grams").value || 0,
-            kcal: +$("#food-kcal").value || 0,
-            protein: +$("#food-protein").value || 0,
-            fat: +$("#food-fat").value || 0,
-            carbs: +$("#food-carbs").value || 0,
-          };
+          all = foodAddonsEntryTotal();
         foodEatenParts()
           .filter((c) => !c.isBase && c.enabled)
           .forEach((c) => {
@@ -12297,26 +12366,15 @@
           return;
         }
         if (!foodComponents.length) syncPortions();
-        if (foodComponents.length && foodEntryHasBase()) {
-          if ($("#food-auto").checked) {
-            let main = foodComponentItems().find((c) => c.isBase),
-              addonsG = foodComponentItems()
-                .filter((c) => !c.isBase && c.enabled !== false)
-                .reduce((sum, c) => sum + (+c.grams || 0), 0),
-              np = calcPortionsFromTotalGrams(
-                +$("#food-grams").value,
-                addonsG,
-                main ? main.grams : 0,
-              );
-            if (np > 0) {
-              modalFoodPortions = np;
-              fillPortionSelect($("#food-portions"), modalFoodPortions);
-              updateFoodComponentsCalc(true);
-            }
-          }
-          return;
-        }
       });
+      CALC_IDS.forEach((id) =>
+        $("#" + id).addEventListener("input", () => {
+          if (!foodAddonsMainEdit()) return;
+          foodMainTouched = true;
+          syncFoodBaseFromFields();
+          refreshFoodMainTotal();
+        }),
+      );
       $("#food-portions").addEventListener("change", () => {
         let n = +$("#food-portions").value;
         if (!n || n <= 0) return;
@@ -13198,6 +13256,12 @@
           }
           modalFoodPortions = foodToEdit ? foodPortions(foodToEdit) : 1;
           syncPortions(foodToEdit ? modalFoodPortions : null);
+          foodMainTouched = false;
+          foodAddonsOpenTotal = null;
+          if (foodToEdit && foodAddonsMainEdit()) {
+            updateFoodComponentsCalc();
+            foodAddonsOpenTotal = foodAddonsEntryTotal();
+          }
         } else {
           editingFoodId = null;
           $("#modal-title").textContent = t("weightTitle");
@@ -19476,6 +19540,23 @@
           carbs: $("#food-carbs").value,
           date: $("#food-date").value,
         };
+        if (foodAddonsMainEdit()) {
+          if (foodMainTouched) syncFoodBaseFromFields();
+          let tot = foodAddonsEntryTotal(),
+            keys = ["grams", "kcal", "protein", "fat", "carbs"],
+            prev = editingFoodId
+              ? state.foods.find((x) => x.id === editingFoodId)
+              : null;
+          // Nothing changed since the window opened: keep the entry's own saved
+          // numbers instead of recounting them from rounded parts.
+          if (
+            prev &&
+            foodAddonsOpenTotal &&
+            keys.every((k) => tot[k] === foodAddonsOpenTotal[k])
+          )
+            keys.forEach((k) => (data[k] = +prev[k] || 0));
+          else keys.forEach((k) => (data[k] = tot[k]));
+        }
         if (editingFoodId) {
           let idx = state.foods.findIndex((x) => x.id === editingFoodId);
           if (idx !== -1) {

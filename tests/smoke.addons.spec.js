@@ -438,18 +438,21 @@ test.describe('Smoke: product add-ons', () => {
     await expect(sugarToggle).toBeChecked();
 
     await sugarToggle.uncheck();
-    await expect(page.locator('#food-grams')).toHaveValue('250');
-    await expect(page.locator('#food-kcal')).toHaveValue('36');
+    await expect(page.locator('#food-grams')).toHaveValue('200');
+    await expect(page.locator('#food-kcal')).toHaveValue('4');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('250 g');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('36');
     await expect(page.locator('#food-portions')).toHaveValue('2');
     await expect(page.locator(`#food-components-list [data-component-grams="${MILK}"]`)).toHaveValue('50');
     await expect(page.locator(`#food-components-list [data-component-grams="${SUGAR}"]`)).toHaveValue('10');
     await page.selectOption('#food-portions', '3');
-    await expect(page.locator('#food-grams')).toHaveValue('350');
-    await expect(page.locator('#food-kcal')).toHaveValue('38');
+    await expect(page.locator('#food-grams')).toHaveValue('300');
+    await expect(page.locator('#food-kcal')).toHaveValue('6');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('350 g');
     await expect(page.locator(`#food-components-list [data-component-grams="${MILK}"]`)).toHaveValue('50');
     await page.selectOption('#food-portions', '2');
-    await expect(page.locator('#food-grams')).toHaveValue('250');
-    await expect(page.locator('#food-kcal')).toHaveValue('36');
+    await expect(page.locator('#food-grams')).toHaveValue('200');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('250 g');
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
 
@@ -466,8 +469,10 @@ test.describe('Smoke: product add-ons', () => {
     await expect(sugarToggle).not.toBeChecked();
 
     await sugarToggle.check();
-    await expect(page.locator('#food-grams')).toHaveValue('260');
-    await expect(page.locator('#food-kcal')).toHaveValue('76');
+    await expect(page.locator('#food-grams')).toHaveValue('200');
+    await expect(page.locator('#food-kcal')).toHaveValue('4');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('260 g');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('76');
     await expect(page.locator(`#food-components-list [data-component-grams="${MILK}"]`)).toHaveValue('50');
     await expect(page.locator(`#food-components-list [data-component-grams="${SUGAR}"]`)).toHaveValue('10');
     await page.click('#food-save');
@@ -513,18 +518,22 @@ test.describe('Smoke: product add-ons', () => {
     await expect(page.locator('#food-components-field .companion-portion-note')).toContainText('add-ons stay in the grams you set');
     const milkInput = page.locator(`#food-components-list [data-component-grams="${MILK}"]`);
     await expect(milkInput).toHaveValue('50');
-    await expect(page.locator('#food-grams')).toHaveValue('250');
+    await expect(page.locator('#food-grams')).toHaveValue('200');
 
     await milkInput.fill('80');
-    await expect(page.locator('#food-grams')).toHaveValue('280');
-    await expect(page.locator('#food-kcal')).toHaveValue('55');
+    await expect(page.locator('#food-grams')).toHaveValue('200');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('280 g');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('55');
 
     await page.selectOption('#food-portions', '3');
-    await expect(page.locator('#food-grams')).toHaveValue('380');
+    await expect(page.locator('#food-grams')).toHaveValue('300');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('380 g');
     await expect(milkInput).toHaveValue('80');
 
-    await page.fill('#food-grams', '480');
+    await page.fill('#food-grams', '400');
     await expect(page.locator('#food-portions')).toHaveValue('4');
+    await expect(page.locator('#food-kcal')).toHaveValue('8');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('480 g');
     await expect(milkInput).toHaveValue('80');
 
     await page.click('#food-save');
@@ -534,6 +543,49 @@ test.describe('Smoke: product add-ons', () => {
     expect(saved.portions).toBe(4);
     expect(saved.components.find((c) => c.id === MILK).grams).toBe(80);
     expect(saved.components.find((c) => c.id === '__base__').grams).toBe(400);
+  });
+
+  test('editing a beer entry shows the main product alone in the fields and saves its own grams', async ({ page }) => {
+    const SQUID = '66666666-6666-4666-8666-666666666666', FISH = '77777777-7777-4777-8777-777777777777';
+    const squid = { id: SQUID, name: 'Squid', grams: 100, kcal: 300, protein: 60, fat: 5, carbs: 2 };
+    const fish = { id: FISH, name: 'Dried fish', grams: 100, kcal: 250, protein: 50, fat: 4, carbs: 0 };
+    const beer = { id: COFFEE, name: 'Beer', grams: 1000, kcal: 430, protein: 5, fat: 0, carbs: 36, companions: [{ id: SQUID, grams: 100 }, { id: FISH, grams: 100 }] };
+    await openApp(page, { prefs: { ...BASE_PREFS, lang: 'en' }, products: [beer, squid, fish], foods: [], weights: [] });
+    await page.evaluate(() => openMealPicker(state.products.find((p) => p.name === 'Beer')));
+    await page.click('#pick-add');
+    await expect.poll(() => page.evaluate(() => state.foods.map((f) => [f.grams, f.kcal]))).toEqual([[1200, 980]]);
+
+    await openView(page, 'diary');
+    const entry = page.locator('#diary-meals .meal-item[data-food-id]').filter({ has: page.locator('b', { hasText: 'Beer' }) });
+    await entry.locator('[data-toggle-food]').click();
+    await entry.locator('[data-edit-food]').click();
+    await expandAddons(page);
+    const total = page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]');
+    await expect(page.locator('#food-grams')).toHaveValue('1000');
+    await expect(page.locator('#food-kcal')).toHaveValue('430');
+    await expect(page.locator('#food-carbs')).toHaveValue('36');
+    await expect(page.locator(`#food-components-list [data-component-grams="${SQUID}"]`)).toHaveValue('100');
+    await expect(page.locator(`#food-components-list [data-component-grams="${FISH}"]`)).toHaveValue('100');
+    await expect(total).toContainText('1200 g');
+
+    await page.fill('#food-grams', '500');
+    await expect(page.locator('#food-kcal')).toHaveValue('215');
+    await expect(total).toContainText('700 g');
+    await expect(total).toContainText('765');
+    await page.click('#food-save');
+    await expect(page.locator('#modal')).not.toHaveClass(/open/);
+    const saved = await page.evaluate(() => state.foods[0]);
+    expect([saved.grams, saved.kcal]).toEqual([700, 765]);
+    expect(saved.components.find((c) => c.id === '__base__')).toMatchObject({ grams: 500, kcal: 215 });
+    expect(saved.components.find((c) => c.id === SQUID).grams).toBe(100);
+    expect(saved.components.find((c) => c.id === FISH).grams).toBe(100);
+
+    await entry.locator('[data-edit-food]').click();
+    await expect(page.locator('#food-grams')).toHaveValue('500');
+    await expect(page.locator('#food-kcal')).toHaveValue('215');
+    await page.click('#food-save');
+    const again = await page.evaluate(() => state.foods[0]);
+    expect([again.grams, again.kcal]).toEqual([700, 765]);
   });
 
   test('an older entry without stored components still opens with its add-ons when several portions were logged', async ({ page }) => {
@@ -556,7 +608,8 @@ test.describe('Smoke: product add-ons', () => {
     await expect(page.locator('#food-portions')).toHaveValue('2');
     await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="main"]')).toContainText('200 g');
     await milkInput.fill('100');
-    await expect(page.locator('#food-grams')).toHaveValue('300');
+    await expect(page.locator('#food-grams')).toHaveValue('200');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('300 g');
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
     const saved = await page.evaluate(() => state.foods[0]);
@@ -604,9 +657,11 @@ test.describe('Smoke: product add-ons', () => {
     const toggle = page.locator(`#food-components-list [data-component-toggle="${MILK}"]`);
     await toggle.uncheck();
     await expect(page.locator('#food-grams')).toHaveValue('300');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('300 g');
     await toggle.check();
     await expect(milkInput).toHaveValue('50');
-    await expect(page.locator('#food-grams')).toHaveValue('350');
+    await expect(page.locator('#food-grams')).toHaveValue('300');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('350 g');
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
     const after = await page.evaluate(() => state.foods[0]);
@@ -646,12 +701,13 @@ test.describe('Smoke: product add-ons', () => {
     await expect(portions).toHaveValue('0.5');
     await portions.selectOption('1');
     await expect(grams).toHaveValue('100');
-    await expect(page.locator('#food-grams')).toHaveValue('300');
-    await expect(page.locator('#food-kcal')).toHaveValue('68');
+    await expect(page.locator('#food-grams')).toHaveValue('200');
+    await expect(page.locator('#food-kcal')).toHaveValue('4');
     await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('68');
     await grams.fill('150');
     await expect(portions).toHaveValue('1.5');
-    await expect(page.locator('#food-grams')).toHaveValue('350');
+    await expect(page.locator('#food-grams')).toHaveValue('200');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('350 g');
     await expect(main).toContainText('200 g');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     expect(overflow).toBe(true);
@@ -828,8 +884,9 @@ test.describe('Smoke: product add-ons', () => {
     await entry.locator('[data-toggle-food]').click();
     await entry.locator('[data-edit-food]').click();
     await expect(page.locator(`#food-components-list [data-component-grams="${MILK}"]`)).toHaveValue('100');
-    await expect(page.locator('#food-grams')).toHaveValue('300');
-    await expect(page.locator('#food-kcal')).toHaveValue('68');
+    await expect(page.locator('#food-grams')).toHaveValue('200');
+    await expect(page.locator('#food-kcal')).toHaveValue('4');
+    await expect(page.locator('#food-components-list [data-addons-breakdown] [data-row="total"]')).toContainText('300 g');
     await page.click('#food-save');
     await expect(page.locator('#modal')).not.toHaveClass(/open/);
     const saved = await page.evaluate(() => state.foods[0]);
