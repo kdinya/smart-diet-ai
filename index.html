@@ -9846,7 +9846,8 @@
       }
       // An entry with add-ons keeps the main product in the fields; the add-ons
       // have their own amounts below and the entry total is their sum.
-      let foodMainTouched = false;
+      let foodMainTouched = false,
+        foodAddonsOpenTotal = null;
       function foodAddonsMainEdit() {
         return (
           modalMode === "food" && foodComponents.length > 0 && foodEntryHasBase()
@@ -13256,7 +13257,11 @@
           modalFoodPortions = foodToEdit ? foodPortions(foodToEdit) : 1;
           syncPortions(foodToEdit ? modalFoodPortions : null);
           foodMainTouched = false;
-          if (foodToEdit && foodAddonsMainEdit()) updateFoodComponentsCalc();
+          foodAddonsOpenTotal = null;
+          if (foodToEdit && foodAddonsMainEdit()) {
+            updateFoodComponentsCalc();
+            foodAddonsOpenTotal = foodAddonsEntryTotal();
+          }
         } else {
           editingFoodId = null;
           $("#modal-title").textContent = t("weightTitle");
@@ -19537,10 +19542,20 @@
         };
         if (foodAddonsMainEdit()) {
           if (foodMainTouched) syncFoodBaseFromFields();
-          let tot = foodAddonsEntryTotal();
-          ["grams", "kcal", "protein", "fat", "carbs"].forEach(
-            (k) => (data[k] = tot[k]),
-          );
+          let tot = foodAddonsEntryTotal(),
+            keys = ["grams", "kcal", "protein", "fat", "carbs"],
+            prev = editingFoodId
+              ? state.foods.find((x) => x.id === editingFoodId)
+              : null;
+          // Nothing changed since the window opened: keep the entry's own saved
+          // numbers instead of recounting them from rounded parts.
+          if (
+            prev &&
+            foodAddonsOpenTotal &&
+            keys.every((k) => tot[k] === foodAddonsOpenTotal[k])
+          )
+            keys.forEach((k) => (data[k] = +prev[k] || 0));
+          else keys.forEach((k) => (data[k] = tot[k]));
         }
         if (editingFoodId) {
           let idx = state.foods.findIndex((x) => x.id === editingFoodId);
