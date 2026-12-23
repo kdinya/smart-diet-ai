@@ -1315,3 +1315,105 @@ test('weigh-in goal review blocks saving below the profile minimum and explains 
   await expect(page.locator('#weight-goal-modal')).not.toHaveClass(/open/);
   expect((await readStore(page)).prefs.kcal).toBe(1600);
 });
+
+test('home weight card switches to maintaining the current weight and back to weight loss', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.clock.install({ time: new Date('2026-12-20T12:00:00') });
+  const prefs = { ...BASE_PREFS, lang: 'en', age: 35, sex: 'male', height: 180, currentWeight: 90, currentWeightDate: '2026-11-01', targetWeight: 75, activity: 'low', pace: 20, basePace: 20, kcal: 1700, protein: 120, carbs: 170, fat: 55 };
+  await openApp(page, { prefs, foods: [], weights: [{ date: '2026-12-19', value: 85, createdAt: 10 }] });
+
+  const switchBtn = page.locator('#weight-plan-switch');
+  await expect(switchBtn).toBeVisible();
+  await expect(switchBtn).toHaveText('Maintain current weight');
+  await switchBtn.click();
+  await expect(page.locator('#weight-goal-title')).toHaveText('Maintain current weight');
+  await expect(page.locator('#weight-goal-plan')).toBeHidden();
+  const maintenance = await page.evaluate(() => formulaRecommendation({ ...state.prefs, pace: 0, currentWeight: 85 }));
+  await expect(page.locator('#weight-goal-kcal')).toHaveValue(String(maintenance.kcal));
+  await expect(page.locator('#weight-goal-message')).toContainText(`At 85.0 kg, estimated maintenance is ${maintenance.kcal} kcal/day`);
+  await expect(page.locator('#weight-goal-protein')).toHaveText(String(maintenance.protein));
+  expect((await readStore(page)).prefs.kcal).toBe(1700);
+  const layout = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, modal: document.querySelector('#weight-goal-modal .modal').getBoundingClientRect().width }));
+  expect(layout.width).toBeLessThanOrEqual(360);
+  expect(layout.modal).toBeLessThanOrEqual(360);
+  await page.locator('#weight-goal-apply').click();
+
+  let saved = await readStore(page);
+  expect(saved.prefs.pace).toBe(0);
+  expect(saved.prefs.kcal).toBe(maintenance.kcal);
+  expect(saved.prefs.protein).toBe(maintenance.protein);
+  expect(saved.prefs.carbs).toBe(maintenance.carbs);
+  expect(saved.prefs.fat).toBe(maintenance.fat);
+  expect(saved.prefs.maintenanceGoalsCustom).toBe(false);
+  await expect(page.locator('#home-kcal-left')).toHaveText(String(maintenance.kcal));
+  await expect(switchBtn).toHaveText('Continue losing weight');
+  await openView(page, 'settings');
+  await expect(page.locator('#profile-pace')).toHaveValue('0');
+  await expect(page.locator('#pref-kcal')).toHaveValue(String(maintenance.kcal));
+
+  await openView(page, 'home');
+  await switchBtn.click();
+  await expect(page.locator('#weight-goal-title')).toHaveText('Continue losing weight');
+  await expect(page.locator('#weight-goal-plan')).toBeVisible();
+  await expect(page.locator('#weight-goal-target')).toHaveValue('75');
+  await expect(page.locator('#weight-goal-pace')).toHaveValue('20');
+  await expect(page.locator('#weight-goal-activity')).toHaveValue('low');
+  await page.fill('#weight-goal-target', '90');
+  await expect(page.locator('#weight-goal-apply')).toBeDisabled();
+  await expect(page.locator('#weight-goal-plan-preview')).toContainText('below your current weight (85.0 kg)');
+  await expect(page.locator('#weight-goal-protein')).toHaveText('—');
+  await page.fill('#weight-goal-target', '78');
+  await page.evaluate(() => {
+    for (const [id, value] of [['#weight-goal-pace', '10'], ['#weight-goal-activity', 'moderate']]) {
+      const el = document.querySelector(id);
+      el.value = value;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  const loss = await page.evaluate(() => formulaRecommendation({ ...state.prefs, pace: 10, activity: 'moderate', targetWeight: 78, currentWeight: 85 }));
+  expect(loss.maintenance).toBe(false);
+  expect(loss.kcal).toBeLessThan(maintenance.kcal);
+  await expect(page.locator('#weight-goal-kcal')).toHaveValue(String(loss.kcal));
+  await expect(page.locator('#weight-goal-protein')).toHaveText(String(loss.protein));
+  await expect(page.locator('#weight-goal-plan-preview')).toContainText(`about ${loss.pace} kg/week`);
+  await expect(page.locator('#weight-goal-apply')).toBeEnabled();
+  const planLayout = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(planLayout).toBeLessThanOrEqual(360);
+  await page.locator('#weight-goal-apply').click();
+
+  saved = await readStore(page);
+  expect(saved.prefs.pace).toBe(10);
+  expect(saved.prefs.basePace).toBe(10);
+  expect(saved.prefs.activity).toBe('moderate');
+  expect(saved.prefs.targetWeight).toBe(78);
+  expect(saved.prefs.kcal).toBe(loss.kcal);
+  expect(saved.prefs.protein).toBe(loss.protein);
+  expect(saved.prefs.carbs).toBe(loss.carbs);
+  expect(saved.prefs.fat).toBe(loss.fat);
+  expect(saved.prefs.goalReachedFor).toBeNull();
+  expect(saved.weights).toEqual([{ date: '2026-12-19', value: 85, createdAt: 10 }]);
+  await expect(page.locator('#home-kcal-left')).toHaveText(String(loss.kcal));
+  await expect(switchBtn).toHaveText('Maintain current weight');
+  await openView(page, 'settings');
+  await expect(page.locator('#profile-pace')).toHaveValue('10');
+  await expect(page.locator('#profile-activity')).toHaveValue('moderate');
+  await expect(page.locator('#profile-target')).toHaveValue('78');
+  await expect(page.locator('#pref-kcal')).toHaveValue(String(loss.kcal));
+});
+
+test('weight plan switch keeps goals when cancelled and is hidden for children', async ({ page }) => {
+  const prefs = { ...BASE_PREFS, lang: 'uk', age: 35, sex: 'female', height: 165, currentWeight: 70, currentWeightDate: '2026-11-01', targetWeight: 62, activity: 'light', pace: 20, kcal: 1600, protein: 100, carbs: 170, fat: 50 };
+  await openApp(page, { prefs, foods: [], weights: [] });
+  const switchBtn = page.locator('#weight-plan-switch');
+  await expect(switchBtn).toHaveText('Підтримувати поточну вагу');
+  await switchBtn.click();
+  await expect(page.locator('#weight-goal-title')).toHaveText('Підтримувати поточну вагу');
+  await page.locator('#weight-goal-cancel').click();
+  await expect(page.locator('#weight-goal-modal')).not.toHaveClass(/open/);
+  const kept = await readStore(page);
+  expect(kept.prefs.pace).toBe(20);
+  expect(kept.prefs.kcal).toBe(1600);
+
+  await page.evaluate(() => { state.prefs = { ...state.prefs, age: 15, birthDate: null }; save(); });
+  await expect(switchBtn).toBeHidden();
+});
