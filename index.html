@@ -619,6 +619,30 @@
             <div class="notif-row">
               <button
                 type="button"
+                class="notif-bell guide-btn"
+                id="guide-btn"
+                data-i18n-aria-label="guideOpen"
+                data-i18n-label="guideOpen"
+                aria-label="User guide"
+                title="User guide"
+                aria-haspopup="dialog"
+                aria-controls="guide-modal"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z" />
+                  <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
+                </svg>
+              </button>
+              <button
+                type="button"
                 class="notif-bell"
                 id="notif-bell"
                 data-i18n-aria-label="notifBell"
@@ -4487,6 +4511,64 @@
             Maybe later
           </button>
         </div>
+      </div>
+    </div>
+    <div
+      class="modal-back"
+      id="guide-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="guide-title"
+    >
+      <div class="modal guide-modal">
+        <div class="faq-top">
+          <button
+            class="modal-close btn small ghost"
+            type="button"
+            id="guide-close"
+            data-i18n-aria-label="closeLabel"
+            data-i18n="close"
+          >
+            Close
+          </button>
+        </div>
+        <h2 id="guide-title" class="faq-title" data-i18n="guideTitle">
+          User guide
+        </h2>
+        <p class="muted guide-desc" data-i18n="guideDesc">
+          Everything about the app: pages, buttons, fields and tips.
+        </p>
+        <div class="guide-search">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            id="guide-search"
+            autocomplete="off"
+            data-i18n-placeholder="guideSearchPlaceholder"
+            data-i18n-aria-label="guideSearchPlaceholder"
+            placeholder="Search any name or text"
+          />
+        </div>
+        <button
+          type="button"
+          class="btn small secondary guide-back hidden"
+          id="guide-back"
+          data-i18n="guideBack"
+        >
+          Contents
+        </button>
+        <div class="guide-body" id="guide-body" aria-live="polite"></div>
       </div>
     </div>
     <div
@@ -24566,5 +24648,6 @@
       })();
     </script>
     <script src="./js/ecobot.js"></script>
+    <script src="./js/guide.js"></script>
   </body>
 </html>
