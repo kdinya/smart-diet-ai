@@ -148,6 +148,7 @@ function guideSearch(query) {
         score += Math.min(5, item.body.split(w).length - 1);
       });
       let found = item.labels
+        .filter((l) => l.label.length <= 48)
         .filter((l) =>
           words.some(
             (w) => guideNorm(l.label).includes(w) || guideNorm(l.other).includes(w),
@@ -226,7 +227,7 @@ function guideRenderBlock(block) {
   if (block.warn)
     return `<div class="guide-note is-warn"><b aria-hidden="true">⚠️</b>${guideInline(block.warn)}</div>`;
   if (block.shot)
-    return `<figure class="guide-shot"><img src="./assets/guide/${guideLang()}/${esc(block.shot)}.webp" alt="${esc(guidePlain(block.cap || t("guideScreenshot")))}" loading="lazy" decoding="async" onerror="this.closest('figure').hidden=true"><figcaption>${guideInline(block.cap || "")}</figcaption></figure>`;
+    return `<figure class="guide-shot"><img src="./assets/guide/${guideLang()}/${esc(block.shot)}.jpg" alt="${esc(guidePlain(block.cap || t("guideScreenshot")))}" loading="lazy" decoding="async" onerror="this.closest('figure').hidden=true"><figcaption>${guideInline(block.cap || "")}</figcaption></figure>`;
   return "";
 }
 

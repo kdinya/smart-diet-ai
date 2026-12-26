@@ -146,7 +146,7 @@ window.GUIDE_SECTIONS = [
           ["guideOpen", "Книга відкриває цей посібник з будь-якої сторінки."],
           ["notifBell", "Дзвіночок відкриває повідомлення застосунку; цифра на ньому — кількість непрочитаних. Див. [[notifications]]."],
           ["Дата / Date", "Картка з сьогоднішньою датою."],
-          ["myWeight", "Картка з останньою записаною вагою. Натисни її, щоб записати нову вагу. Див. [[weight]]."],
+          ["myWeight", "Картка з останньою вагою і зміною від старту. Натисни її, щоб відкрити {{achievementsTitle}}. Записати вагу: [[weight]]."],
         ] },
         { h: "Стрілка вгору" },
         { p: "Коли сторінку прокручено вниз, над нижньою панеллю з’являється кругла кнопка {{scrollToTop}}. Вона завжди стоїть з протилежного від помічника боку: якщо перекинути помічника на інший край, стрілка плавно перейде на протилежний. Відкриті вікна перекривають стрілку." },
@@ -173,7 +173,7 @@ window.GUIDE_SECTIONS = [
           ["guideOpen", "The book opens this guide from any page."],
           ["notifBell", "The bell opens app messages; the number on it is the unread count. See [[notifications]]."],
           ["Date / Дата", "The card with today's date."],
-          ["myWeight", "The card with your latest weight. Tap it to record a new weight. See [[weight]]."],
+          ["myWeight", "The card with your latest weight and the change since the start. Tap it to open {{achievementsTitle}}. To record weight see [[weight]]."],
         ] },
         { h: "Scroll-to-top arrow" },
         { p: "When a page is scrolled down, a round {{scrollToTop}} button appears above the bottom bar. It always sits on the side opposite the assistant: if you move the assistant to the other edge, the arrow glides to the opposite side. Open windows cover the arrow." },
@@ -324,7 +324,7 @@ window.GUIDE_SECTIONS = [
       summary: "Як записати вагу, позначка менструації, і що робити з вікном «Перегляньте денні цілі».",
       blocks: [
         { steps: [
-          "На головній натисни {{recordWeight}} або картку {{myWeight}} у верхньому куті.",
+          "На головній у блоці {{lastWeight}} натисни {{recordWeight}}.",
           "Введи вагу в поле {{weightKg}} і, якщо потрібно, обери дату.",
           "Натисни {{saveWeight}}. Запис з’явиться в історії ваги та на графіку.",
         ] },
@@ -353,7 +353,7 @@ window.GUIDE_SECTIONS = [
       summary: "How to log weight, the period checkbox, and what to do with the “Review daily goals” window.",
       blocks: [
         { steps: [
-          "On the home page tap {{recordWeight}} or the {{myWeight}} card in the top corner.",
+          "On the home page, in the {{lastWeight}} block, tap {{recordWeight}}.",
           "Enter the weight in {{weightKg}} and pick a date if needed.",
           "Tap {{saveWeight}}. The entry appears in the weight history and on the chart.",
         ] },
@@ -1446,7 +1446,7 @@ window.GUIDE_SECTIONS = [
           "Обери {{aiModelLabel}}: {{aiModelAuto}} або конкретну модель.",
           "Натисни {{aiTest}}, щоб перевірити ключ, і {{saveOnDevice}}.",
         ] },
-        { p: "{{aiOrderHint}} Порядок можна змінити перетягуванням." },
+        { p: "{{aiOrderHint}} Порядок змінюють стрілки ↑ і ↓ у рядку провайдера." },
         { warn: "{{keyNotice}} {{aiModelFreeWarn}}" },
         { h: "Довжина відповідей" },
         { p: "{{aiVerbosity}}: {{verbosityBrief}}, {{verbosityBalanced}} або {{verbosityDetailed}}. Збережи кнопкою {{saveVerbosity}}." },
@@ -1464,7 +1464,7 @@ window.GUIDE_SECTIONS = [
           "Choose {{aiModelLabel}}: {{aiModelAuto}} or a specific model.",
           "Tap {{aiTest}} to check the key, then {{saveOnDevice}}.",
         ] },
-        { p: "{{aiOrderHint}} You can change the order by dragging." },
+        { p: "{{aiOrderHint}} Change the order with the ↑ and ↓ arrows in a provider row." },
         { warn: "{{keyNotice}} {{aiModelFreeWarn}}" },
         { h: "Reply length" },
         { p: "{{aiVerbosity}}: {{verbosityBrief}}, {{verbosityBalanced}} or {{verbosityDetailed}}. Save with {{saveVerbosity}}." },
